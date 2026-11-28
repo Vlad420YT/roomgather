@@ -946,16 +946,15 @@ body {
 .msg-text-body blockquote {
     border-left: 3px solid #666666;
     background-color: #151515;
-    margin: 3px 0;
-    padding: 2px 7px;
+    margin: 0 4px; /* Changed from 4px 0 to 0 4px so it sits inline */
+    padding: 2px 8px; /* Tighter padding */
     color: #a0a0a0;
     font-style: italic;
-    font-size: 0.85em;
-    line-height: 1.2;
     display: inline-block;
     width: fit-content;
-    max-width: 85%;
-    border-radius: 0;
+    max-width: 100%;
+    border-radius: 0px;
+    vertical-align: middle; /* Aligns the quote with the text line */
 }
 
 /* Bookmarks Modal List */
@@ -1647,4 +1646,33 @@ img[src^="icons/"],
 .message-reply-preview:focus-visible {
     outline: 1px solid #1E88E5;
     outline-offset: 2px;
-    }
+}
+
+/* ---------- Inline blockquote ("Some text > a quote") ---------- */
+/* Same look as a normal blockquote, but it flows with the text and wraps
+   across lines instead of jumping onto its own line. */
+.inline-blockquote {
+    display: inline;
+    border-left: 3px solid #666666;
+    background-color: #151515;
+    color: #a0a0a0;
+    font-style: italic;
+    font-size: 0.9em;
+    padding: 1px 7px;
+    border-radius: 0;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;      /* every wrapped line keeps the bar and padding */
+}
+
+body[data-theme="halloween"] .inline-blockquote {
+    border-left: 4px solid #ff7518;
+    background-color: #150d1a;
+}
+
+/* In reply previews the text is clipped, so skip the bar/background (avoids a dangling bar at the edge) */
+.message-reply-preview .inline-blockquote,
+#replyPreviewText .inline-blockquote {
+    border-left: 0;
+    background: none;
+    padding: 0;
+        }

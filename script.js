@@ -108,6 +108,13 @@ function applyFormatting(text, msgId = 'global') {
             }
         );
 
+        // Handle inline blockquotes (e.g. "Some text > a quote").
+        // The ">" must come after a space, so "->", "=>", ">=" and ">:(" stay plain text.
+        // The quote runs to the end of the line and is styled by .inline-blockquote in the CSS.
+        line = line.replace(/^(.*?\S)\s+&gt;(?![=:;_]|&gt;)\s*(\S.*)$/, (match, before, after) => {
+            return `${before} <span class="inline-blockquote">${after}</span>`;
+        });
+
         // Auto-link bare URLs, leaving trailing sentence punctuation outside the link.
         line = line.replace(/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi, (match) => {
             let url = match;
@@ -197,7 +204,7 @@ function applyFormatting(text, msgId = 'global') {
             if (inBlockquote) {
                 html += `<blockquote>${blockquoteLines
                     .map(formatInline)
-                    .join('<br>')}</blockquote>`;
+                    .join('<br>')}</blockquote><br>`;
 
                 inBlockquote = false;
                 blockquoteLines = [];
@@ -870,10 +877,10 @@ renderCustomEmojis = function(text) {
         '☄️': 'comet',
         '☕️': 'coffee',
         '🎃': 'pumpkin',
-        '♠️': 'spade_card',
-        '♥️': 'heart_card',
-        '♦️': 'diamond_card',
-        '♣️': 'club_card',
+        '♠️': 'spades',
+        '♥️': 'hearts',
+        '♦️': 'diamonds',
+        '♣️': 'clubs',
         '♟️': 'chess',
         '♨️': 'hotsprings',
         '✈️': 'airplane',
@@ -1215,7 +1222,7 @@ function setupEmojiPicker() {
                     pendingReactionEmojiSelection = null;
                     selectReaction(emojiId);
                     saveRecentEmoji(emojiId);
-                    closeSharedEmojiPicker?.();
+                    closePicker();
                     resetPreview();
                     reapplyActiveCategory();
                     return;
@@ -1342,7 +1349,7 @@ function setupEmojiPicker() {
                         pendingReactionEmojiSelection = null;
                         selectReaction(emojiId);
                         saveRecentEmoji(emojiId);
-                        closeSharedEmojiPicker?.();
+                        closePicker();
                         resetPreview();
                         reapplyActiveCategory();
                         return;

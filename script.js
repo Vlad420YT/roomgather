@@ -10,6 +10,14 @@ function safeParse(key, fallback) {
 let messages = safeParse('roomgather_messages', []);
 let nextId = messages.length > 0 ? Math.max(...messages.map(m => m.id)) + 1 : 1;
 let currentSearchTerm = '';
+// ---------- Multi-message selection state ----------
+let selectionMode = false;
+let selectedMessageIds = new Set();
+let pendingBatchDelete = false;
+let unreadCount = 0;
+let isUserScrolledUp = false;
+let lastSeenMessageCount = messages.length;
+
 window.toggleSpoiler = function(id, element) {
     const isRevealed = element.classList.toggle('revealed');
     element.setAttribute('aria-expanded', isRevealed);
@@ -41,7 +49,7 @@ document.addEventListener('contextmenu', (e) => { e.preventDefault(); return fal
 // Allow selection inside inputs, textareas, and revealed spoilers.
 document.addEventListener('selectstart', function(e) {
     if (
-        e.target.closest('input, textarea, .spoiler.revealed')
+        e.target.closest('input, textarea, .spoiler.revealed, .msg-text-body, .quote-preview-text, .quote-selectable-text, .quote-indicator-content, .message-quote-preview')
     ) {
         return;
     }
@@ -131,6 +139,7 @@ function applyFormatting(text, msgId = 'global') {
         });
 
         return line
+            .replace(/==([^=\n]+?)==/g, '<mark class="inline-highlight">$1</mark>')
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
             .replace(/(^|[^A-Za-z0-9_])_(?=\S)([^_]*?\S)_(?![A-Za-z0-9])/g, '$1<u>$2</u>')
             .replace(/~(.*?)~/g, '<del>$1</del>')
@@ -343,12 +352,115 @@ function normalizeEmojiShortcodes(text) {
 // ---------- Custom emoji rendering ----------
 let renderCustomEmojis = (text) => text;
 
+function renderMessageHtml(text, scopeId) {
+    return renderCustomEmojis(applyFormatting(escapeHtml(text || ''), scopeId));
+}
+
+
 // ---------- Reply state ----------
 let pendingReply = null;
+let pendingQuote = null; // { id, text, quoteStart, quoteEnd }
+let draftQuoteSource = null; // { id, rawText, quoteStart, quoteEnd }
 
-// Builds a compact, single-line preview of a message for "Replying to".
-// - Only the first non-empty line is shown; if there is more, "..." is appended.
-// - Quotes keep a quote look, lists get the same square marker as in messages.
+function renderQuoteRichHtml(text, msgId) {
+    const escaped = escapeHtml(String(text || ''));
+    const formatted = applyFormatting(escaped, msgId);
+    return renderCustomEmojis(formatted);
+}
+
+function openQuoteBar(messageId, quoteText, quoteStart = null, quoteEnd = null) {
+    const bar = document.getElementById('quoteBar');
+    const target = document.getElementById('quoteSelectableText');
+    if (!bar || !target) return;
+
+    const cleanText = String(quoteText || '').trim();
+    draftQuoteSource = {
+        id: messageId,
+        rawText: cleanText,
+        ...(Number.isInteger(quoteStart) && Number.isInteger(quoteEnd) ? { quoteStart, quoteEnd } : {})
+    };
+    target.innerHTML = renderQuoteRichHtml(cleanText, messageId);
+    bar.style.display = 'flex';
+
+    const input = document.getElementById('messageInput');
+    if (input) input.focus();
+}
+
+function getQuoteBarSelectionText() {
+    const target = document.getElementById('quoteSelectableText');
+    const sel = window.getSelection();
+    if (!target || !sel || sel.isCollapsed) return '';
+    const range = sel.getRangeAt(0);
+    if (!target.contains(range.startContainer) || !target.contains(range.endContainer)) return '';
+    return sel.toString().trim();
+}
+
+function confirmQuoteBar() {
+    if (!draftQuoteSource) return;
+    const chosen = getQuoteBarSelectionText() || draftQuoteSource.rawText;
+    const normalized = normalizeEmojiShortcodes(chosen);
+
+    pendingQuote = {
+        id: draftQuoteSource.id,
+        text: normalized,
+        ...(Number.isInteger(draftQuoteSource.quoteStart) && Number.isInteger(draftQuoteSource.quoteEnd)
+            ? { quoteStart: draftQuoteSource.quoteStart, quoteEnd: draftQuoteSource.quoteEnd }
+            : {})
+    };
+
+    const indicator = document.getElementById('quoteIndicator');
+    const preview = document.getElementById('quotePreviewText');
+    if (indicator && preview) {
+        preview.innerHTML = `"${renderQuoteRichHtml(normalized, pendingQuote.id)}"`;
+        indicator.style.display = 'flex';
+    }
+
+    const bar = document.getElementById('quoteBar');
+    if (bar) bar.style.display = 'none';
+    draftQuoteSource = null;
+    document.getElementById('messageInput')?.focus();
+}
+
+function cancelQuoteMaking(e) {
+    if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    const bar = document.getElementById('quoteBar');
+    const selEl = document.getElementById('quoteSelectableText');
+    if (bar) bar.style.display = 'none';
+    if (selEl) selEl.innerHTML = '';
+    draftQuoteSource = null;
+}
+
+function cancelQuote(e) {
+    if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    cancelQuoteMaking(e);
+    const ind = document.getElementById('quoteIndicator');
+    const textEl = document.getElementById('quotePreviewText');
+    if (ind) ind.style.display = 'none';
+    if (textEl) textEl.innerHTML = '';
+    pendingQuote = null;
+}
+
+['#confirmQuoteBtn'].forEach(sel => {
+    const el = document.querySelector(sel);
+    if (el) el.addEventListener('click', confirmQuoteBar);
+});
+
+const cancelQuoteMakingBtn = document.getElementById('cancelQuoteBtn');
+if (cancelQuoteMakingBtn) {
+    cancelQuoteMakingBtn.addEventListener('click', cancelQuoteMaking);
+}
+
+const clearQuoteIndBtn = document.getElementById('clearQuoteIndicatorBtn');
+if (clearQuoteIndBtn) {
+    clearQuoteIndBtn.addEventListener('click', cancelQuote);
+}
+
 function buildReplyPreviewHtml(text, msgId) {
     const lines = String(text || '')
         .split('\n')
@@ -365,7 +477,6 @@ function buildReplyPreviewHtml(text, msgId) {
         hasMore = true;
     }
 
-    // Close formatting that continues on the next line, so it does not leak.
     if ((first.match(/`/g) || []).length % 2) first += '`';
     if ((first.match(/\|\|/g) || []).length % 2) first += '||';
 
@@ -379,7 +490,7 @@ function buildReplyPreviewHtml(text, msgId) {
         body = match[1];
     } else if ((match = first.match(/^[-*]\s+(.*)$/))) {
         kind = 'list';
-        marker = '\u25AA ';           // ▪ same square marker as normal lists
+        marker = '\u25AA ';
         body = match[1];
     } else if ((match = first.match(/^(\d+)\.\s+(.*)$/))) {
         kind = 'list';
@@ -387,7 +498,6 @@ function buildReplyPreviewHtml(text, msgId) {
         body = match[2];
     }
 
-    // Stop the formatter from turning the remaining text into a real list/quote again.
     if (/^([-*]\s|\d+\.\s|>)/.test(body)) body = '\u200B' + body;
 
     let html = renderCustomEmojis(applyFormatting(escapeHtml(body), msgId));
@@ -403,18 +513,36 @@ function buildReplyPreviewHtml(text, msgId) {
     return html;
 }
 
-function showReplyIndicator(replyToId, replyToText) {
+function buildQuotedTextPreviewHtml(quotedText, msgId) {
+    const escaped = escapeHtml(String(quotedText || ''));
+    const formatted = renderCustomEmojis(applyFormatting(escaped, msgId));
+    return `<span class="reply-preview-quote">${formatted}</span>`;
+}
+
+function showReplyIndicator(replyToId, replyToText, quotedText = null, quoteStart = null, quoteEnd = null) {
     const indicator = document.getElementById('replyIndicator');
     const previewSpan = document.getElementById('replyPreviewText');
 
     if (indicator && previewSpan) {
-        previewSpan.innerHTML = buildReplyPreviewHtml(replyToText, replyToId);
+        previewSpan.innerHTML = quotedText
+            ? buildQuotedTextPreviewHtml(quotedText, replyToId)
+            : buildReplyPreviewHtml(replyToText, replyToId);
         previewSpan.dataset.replyToId = String(replyToId);
+        if (quotedText && Number.isInteger(quoteStart) && Number.isInteger(quoteEnd)) {
+            previewSpan.dataset.quoteStart = String(quoteStart);
+            previewSpan.dataset.quoteEnd = String(quoteEnd);
+        } else {
+            delete previewSpan.dataset.quoteStart;
+            delete previewSpan.dataset.quoteEnd;
+        }
         indicator.style.display = 'flex';
 
         pendingReply = {
             id: replyToId,
-            text: normalizeEmojiShortcodes(replyToText)
+            text: normalizeEmojiShortcodes(replyToText),
+            ...(quotedText ? { quotedText: normalizeEmojiShortcodes(quotedText) } : {}),
+            ...(quotedText && Number.isInteger(quoteStart) && Number.isInteger(quoteEnd)
+                ? { quoteStart, quoteEnd } : {})
         };
 
         const input = document.getElementById('messageInput');
@@ -430,12 +558,10 @@ function cancelReply() {
 
 document.getElementById('cancelReplyBtn')?.addEventListener('click', cancelReply);
 
-
-
-
 // ---------- Message reactions (uses the shared custom emoji picker) ----------
 let pendingReactionEmojiSelection = null;
 let openSharedEmojiPicker = null;
+let suppressOutsideEmojiCloseUntil = 0;
 
 function applyMessageReaction(msg, messageElement, emojiValue) {
     if (!Array.isArray(msg.reactions)) msg.reactions = [];
@@ -467,13 +593,9 @@ function renderReactionBar(msg, messageElement) {
 
     const reactions = Array.isArray(msg.reactions) ? msg.reactions : [];
     const canAddReactions = msg.reactionsEnabled === true;
-    // Keep existing reactions visible even after adding new reactions is disabled.
     if (!reactions.length && !canAddReactions) return;
     const bar = document.createElement('div');
     bar.className = 'message-reactions';
-
-    // The username label is 40px wide with a 6px gap before the message text.
-    // Indent the reactions to line up with the start of the message text.
     bar.style.marginLeft = '46px';
 
     reactions.forEach((reaction) => {
@@ -487,7 +609,6 @@ function renderReactionBar(msg, messageElement) {
 
         const emoji = document.createElement('span');
         emoji.className = 'reaction-emoji';
-        // Supports Roomgather custom emoji shortcodes as well as older Unicode reactions.
         emoji.innerHTML = renderCustomEmojis(escapeHtml(reaction.emoji));
 
         const count = document.createElement('span');
@@ -535,6 +656,310 @@ function renderReactionBar(msg, messageElement) {
     messageElement.appendChild(bar);
 }
 
+function getVisibleMessageIds() {
+    if (currentSearchTerm.trim()) {
+        const term = currentSearchTerm.trim().toLowerCase();
+        return messages
+            .filter(m => (m.text || '').toLowerCase().includes(term))
+            .map(m => m.id);
+    }
+    return messages.map(m => m.id);
+}
+
+function syncSelectionBar() {
+    let bar = document.getElementById('selectionBar');
+    const chatContainer = document.querySelector('.chat-container');
+    const messagesEl = document.getElementById('messages');
+    if (!chatContainer || !messagesEl) return;
+
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'selectionBar';
+        bar.className = 'selection-bar';
+        bar.innerHTML = `
+            <span class="selection-bar-count" id="selectionCount">0 selected</span>
+            <div class="selection-bar-actions">
+                <button type="button" class="selection-action-btn" id="selectAllVisibleBtn">Select all</button>
+                <button type="button" class="selection-action-btn" id="copySelectedBtn">Copy</button>
+                <button type="button" class="selection-action-btn" id="bookmarkSelectedBtn">Bookmark</button>
+                <button type="button" class="selection-action-btn" id="pinSelectedBtn">Pin</button>
+                <button type="button" class="selection-action-btn" id="reactSelectedBtn">Add Reaction</button>
+                <button type="button" class="selection-action-btn" id="exportSelectedBtn">Export</button>
+                <button type="button" class="selection-action-btn delete-btn" id="deleteSelectedBtn">Delete</button>
+            </div>
+            <div class="selection-bar-cancel-wrap">
+                <button type="button" class="selection-action-btn" id="cancelSelectionBtn">Cancel</button>
+            </div>
+        `;
+        chatContainer.insertBefore(bar, messagesEl);
+
+        bar.querySelector('#selectAllVisibleBtn')?.addEventListener('click', () => {
+            const visibleIds = getVisibleMessageIds();
+            const allSelected = visibleIds.length > 0 && visibleIds.every(id => selectedMessageIds.has(id));
+            if (allSelected) {
+                visibleIds.forEach(id => selectedMessageIds.delete(id));
+            } else {
+                visibleIds.forEach(id => selectedMessageIds.add(id));
+            }
+            displayMessages();
+        });
+
+        bar.querySelector('#copySelectedBtn').addEventListener('click', () => {
+            const chosen = messages.filter(m => selectedMessageIds.has(m.id));
+            if (!chosen.length) return;
+            const text = chosen.map(m => `[${m.time}] User: ${m.text}`).join('\n');
+            navigator.clipboard?.writeText(text).catch(() => {});
+        });
+
+        bar.querySelector('#exportSelectedBtn').addEventListener('click', () => {
+            const chosen = messages.filter(m => selectedMessageIds.has(m.id));
+            if (!chosen.length) return;
+            const lines = chosen.map(m => {
+                const date = new Date(m.fullDate);
+                const stamp = isNaN(date) ? m.time : date.toLocaleString();
+                let line = `[${stamp}] User: ${m.text}`;
+                if (m.replyTo) {
+                    line = `[${stamp}] User (replying to "${(m.replyTo.text || '').replace(/\s+/g, ' ')}"): ${m.text}`;
+                }
+                if (m.quote && m.quote.text) {
+                    line += ` [quoted: "${String(m.quote.text).replace(/\s+/g, ' ')}"]`;
+                }
+                if (m.edited) line += ' (edited)';
+                return line;
+            });
+            const blob = new Blob([lines.join('\n\n')], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'roomgather-selected.txt';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+
+        bar.querySelector('#bookmarkSelectedBtn').addEventListener('click', () => {
+            const chosen = messages.filter(m => selectedMessageIds.has(m.id));
+            if (!chosen.length) return;
+            const allBookmarked = chosen.every(m => Boolean(m.bookmarked));
+            const stamp = getCurrentFullTimestamp();
+            chosen.forEach(m => {
+                if (allBookmarked) {
+                    m.bookmarked = false;
+                    delete m.bookmarkedAt;
+                    delete m.bookmarkedTime;
+                    delete m.lastBookmarkedAt;
+                    delete m.lastBookmarkedTime;
+                } else {
+                    m.bookmarked = true;
+                    if (!m.bookmarkedAt) {
+                        m.bookmarkedAt = stamp.fullDate;
+                        m.bookmarkedTime = stamp.time;
+                    }
+                    m.lastBookmarkedAt = stamp.fullDate;
+                    m.lastBookmarkedTime = stamp.time;
+                }
+            });
+            saveMessages();
+            exitSelectionMode();
+        });
+
+        bar.querySelector('#pinSelectedBtn').addEventListener('click', () => {
+            const chosen = messages.filter(m => selectedMessageIds.has(m.id));
+            if (!chosen.length) return;
+            const allPinned = chosen.every(m => Boolean(m.pinned));
+            chosen.forEach(m => {
+                m.pinned = !allPinned;
+                delete m.pinnedAt;
+                delete m.pinnedTime;
+                delete m.lastPinnedAt;
+                delete m.lastPinnedTime;
+            });
+            saveMessages();
+            exitSelectionMode();
+        });
+
+        bar.querySelector('#reactSelectedBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const chosen = messages.filter(m => selectedMessageIds.has(m.id));
+            if (!chosen.length || typeof openSharedEmojiPicker !== 'function') return;
+            openSharedEmojiPicker((emojiId) => {
+                const meta = customEmojiMeta[emojiId];
+                const shortcode = meta ? `:${meta.shortcode}:` : String(emojiId || '');
+                if (!shortcode) return;
+                chosen.forEach(m => {
+                    m.reactionsEnabled = true;
+                    if (!Array.isArray(m.reactions)) m.reactions = [];
+                    const existing = m.reactions.find(item => item.emoji === shortcode);
+                    if (existing) {
+                        if (!existing.reacted) {
+                            existing.reacted = true;
+                            existing.count = Math.max(1, (Number(existing.count) || 0) + 1);
+                        }
+                    } else {
+                        m.reactions.push({ emoji: shortcode, count: 1, reacted: true });
+                    }
+                });
+                saveMessages();
+                exitSelectionMode();
+            });
+        });
+
+        bar.querySelector('#deleteSelectedBtn').addEventListener('click', () => {
+            if (!selectedMessageIds.size) return;
+            pendingBatchDelete = true;
+            pendingDeleteId = null;
+            const modalBody = deleteModal?.querySelector('.modal-body p');
+            if (modalBody) {
+                modalBody.textContent = `Delete ${selectedMessageIds.size} selected message(s)?`;
+            }
+            if (deleteModal) deleteModal.style.display = 'flex';
+        });
+
+        document.getElementById('cancelSelectionBtn').addEventListener('click', () => {
+            exitSelectionMode();
+        });
+    }
+
+    const count = selectedMessageIds.size;
+    bar.classList.toggle('visible', selectionMode);
+    const countEl = bar.querySelector('#selectionCount');
+    if (countEl) countEl.textContent = `${count} selected`;
+
+    const chosen = messages.filter(m => selectedMessageIds.has(m.id));
+    const copyBtn = bar.querySelector('#copySelectedBtn');
+    const bookmarkBtn = bar.querySelector('#bookmarkSelectedBtn');
+    const pinBtn = bar.querySelector('#pinSelectedBtn');
+    const reactBtn = bar.querySelector('#reactSelectedBtn');
+    const exportBtn = bar.querySelector('#exportSelectedBtn');
+    const deleteBtn = bar.querySelector('#deleteSelectedBtn');
+    if (copyBtn) copyBtn.disabled = count === 0;
+    if (bookmarkBtn) {
+        bookmarkBtn.disabled = count === 0;
+        bookmarkBtn.textContent = chosen.length > 0 && chosen.every(m => Boolean(m.bookmarked)) ? 'Unbookmark' : 'Bookmark';
+    }
+    if (pinBtn) {
+        pinBtn.disabled = count === 0;
+        pinBtn.textContent = chosen.length > 0 && chosen.every(m => Boolean(m.pinned)) ? 'Unpin' : 'Pin';
+    }
+    if (reactBtn) reactBtn.disabled = count === 0;
+    if (exportBtn) exportBtn.disabled = count === 0;
+    if (deleteBtn) deleteBtn.disabled = count === 0;
+    const selectAllBtn = bar.querySelector('#selectAllVisibleBtn');
+    if (selectAllBtn) {
+        const visibleIds = getVisibleMessageIds();
+        const allSelected = visibleIds.length > 0 && visibleIds.every(id => selectedMessageIds.has(id));
+        selectAllBtn.disabled = visibleIds.length === 0;
+        selectAllBtn.textContent = allSelected ? 'Deselect all' : 'Select all';
+    }
+}
+
+function enterSelectionMode(initialMessageId = null) {
+    selectionMode = true;
+    if (initialMessageId !== null && initialMessageId !== undefined) {
+        selectedMessageIds.add(initialMessageId);
+    }
+    closeMessageMenu();
+    displayMessages();
+}
+
+function exitSelectionMode() {
+    selectionMode = false;
+    selectedMessageIds.clear();
+    pendingBatchDelete = false;
+    syncSelectionBar();
+    displayMessages();
+}
+
+function toggleMessageSelection(messageId) {
+    if (selectedMessageIds.has(messageId)) {
+        selectedMessageIds.delete(messageId);
+    } else {
+        selectedMessageIds.add(messageId);
+    }
+    displayMessages();
+}
+
+function isNearBottom(container, threshold = 80) {
+    if (!container) return true;
+    return container.scrollHeight - container.scrollTop - container.clientHeight <= threshold;
+}
+
+function updateJumpToPresentButton() {
+    const container = document.getElementById('messages');
+    const btn = document.getElementById('jumpToPresentBtn');
+    const badge = document.getElementById('jumpToPresentBadge');
+    if (!container || !btn) return;
+
+    const hasOverflow = container.scrollHeight > container.clientHeight + 4;
+    const scrolledUp = hasOverflow && !isNearBottom(container);
+    isUserScrolledUp = scrolledUp;
+
+    if (!scrolledUp) {
+        unreadCount = 0;
+    }
+
+    btn.classList.toggle('visible', scrolledUp);
+    btn.setAttribute('aria-hidden', scrolledUp ? 'false' : 'true');
+
+    if (badge) {
+        if (unreadCount > 0 && scrolledUp) {
+            badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+            badge.classList.add('visible');
+        } else {
+            badge.textContent = '';
+            badge.classList.remove('visible');
+        }
+    }
+}
+
+function ensureJumpToPresentButton() {
+    const chatContainer = document.querySelector('.chat-container');
+    const bottomBar = document.querySelector('.bottom-bar');
+    if (!chatContainer || !bottomBar) return null;
+
+    let btn = document.getElementById('jumpToPresentBtn');
+    if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'jumpToPresentBtn';
+        btn.className = 'jump-to-present-btn';
+        btn.setAttribute('aria-label', 'Jump to present');
+        btn.setAttribute('title', 'Jump to present');
+        btn.setAttribute('aria-hidden', 'true');
+        btn.innerHTML = `
+            <img class="jump-arrow" src="icons/down.png" width="18" height="18" alt="" aria-hidden="true">
+            <span class="jump-badge" id="jumpToPresentBadge"></span>
+        `;
+        btn.addEventListener('click', () => {
+            const container = document.getElementById('messages');
+            if (!container) return;
+            unreadCount = 0;
+            isUserScrolledUp = false;
+            container.scrollTo({
+                top: container.scrollHeight,
+                behavior: 'smooth'
+            });
+            setTimeout(updateJumpToPresentButton, 250);
+        });
+        chatContainer.insertBefore(btn, bottomBar);
+    }
+    return btn;
+}
+
+function setupJumpToPresent() {
+    const container = document.getElementById('messages');
+    ensureJumpToPresentButton();
+    if (!container) return;
+
+    if (!container.dataset.jumpWired) {
+        container.dataset.jumpWired = 'true';
+        container.addEventListener('scroll', () => {
+            updateJumpToPresentButton();
+        }, { passive: true });
+    }
+    updateJumpToPresentButton();
+}
 
 function displayMessages() {
     const container = document.getElementById('messages');
@@ -544,7 +969,6 @@ function displayMessages() {
 
     let filtered = messages;
 
-    // Search filtering.
     if (currentSearchTerm.trim()) {
         const term = currentSearchTerm.trim().toLowerCase();
 
@@ -554,13 +978,13 @@ function displayMessages() {
     }
 
     filtered.forEach(msg => {
+        const isSelected = selectedMessageIds.has(msg.id);
         const div = document.createElement('div');
-        div.className = 'message';
+        div.className = 'message' + (selectionMode ? ' selection-mode-active' : '') + (isSelected ? ' is-selected' : '');
         div.setAttribute('data-id', msg.id);
 
-        // Message indicators.
         const editedMark = msg.edited
-            ? '<span class="edited-mark">(edited)</span>'
+            ? `<span class="edited-mark" data-id="${msg.id}" role="button" tabindex="0" title="View edit history">(edited)</span>`
             : '';
 
         const pinnedMark = msg.pinned
@@ -571,44 +995,63 @@ function displayMessages() {
             ? '<img src="icons/bookmark.png" width="12" height="12" alt="Bookmarked" class="message-mark">'
             : '';
 
-        // Marks (edited / pinned / bookmarked) are added at the END of the message content.
         const marksHtml = (msg.edited || msg.pinned || msg.bookmarked)
             ? `<span class="message-marks">${editedMark}${pinnedMark}${bookmarkMark}</span>`
             : '';
 
-        // Format the message.
-        const escapedText = escapeHtml(msg.text || '');
-        const formattedText = applyFormatting(escapedText, msg.id);
-        const renderedText = renderCustomEmojis(formattedText);
+        const renderedText = renderMessageHtml(msg.text, msg.id);
 
-        let innerHtml = '';
+        const sourceMsg = msg.quote ? messages.find(m => m.id === msg.quote.id) : null;
+        const nestedQuoteHtml = sourceMsg && sourceMsg.quote
+            ? `<div class="message-quote-preview message-quote-nested">
+                   <span class="quote-preview-label">Quoted:</span>
+                   <span class="quote-preview-content">${renderQuoteRichHtml(sourceMsg.quote.text || '', sourceMsg.quote.id)}</span>
+               </div>`
+            : '';
 
-        // Reply preview.
+        const quoteBlockHtml = msg.quote
+            ? `<div class="message-quote-preview" data-quote-id="${escapeHtml(String(msg.quote.id))}"
+                   ${Number.isInteger(msg.quote.quoteStart) && Number.isInteger(msg.quote.quoteEnd)
+                       ? `data-quote-start="${msg.quote.quoteStart}" data-quote-end="${msg.quote.quoteEnd}"` : ''}
+                   aria-label="Quoted message">
+                   ${nestedQuoteHtml}
+                   <span class="quote-preview-label">Quoted:</span>
+                   <span class="quote-preview-content">${renderQuoteRichHtml(msg.quote.text || '', msg.quote.id)}</span>
+               </div>`
+            : '';
+
+        let innerHtml = quoteBlockHtml;
+
         if (msg.replyTo) {
             const originalMsg = messages.find(
                 m => m.id === msg.replyTo.id
             );
 
-            const renderedReply = originalMsg
-                ? buildReplyPreviewHtml(originalMsg.text, originalMsg.id)
-                : '[deleted message]';
+            const renderedReply = msg.quotedText
+                ? buildQuotedTextPreviewHtml(msg.quotedText, msg.replyTo.id)
+                : (originalMsg
+                    ? buildReplyPreviewHtml(originalMsg.text, originalMsg.id)
+                    : '[deleted message]');
 
-            innerHtml = `
-                <div class="message-reply-preview" data-reply-to-id="${escapeHtml(String(msg.replyTo.id))}" role="button" tabindex="0" aria-label="Jump to replied message">
+            innerHtml += `
+                <div class="message-reply-preview" data-reply-to-id="${escapeHtml(String(msg.replyTo.id))}"
+                    ${msg.quotedText && Number.isInteger(msg.quoteStart) && Number.isInteger(msg.quoteEnd)
+                        ? `data-quote-start="${msg.quoteStart}" data-quote-end="${msg.quoteEnd}"` : ''}
+                    role="button" tabindex="0" aria-label="Jump to quoted passage in original message">
                     <span class="reply-preview-label">Replying to:</span>
                     <span class="reply-preview-content">${renderedReply}</span>
                 </div>
 
                 <div class="message-main-row">
-                    <span class="username-label">User:</span>
+                    ${selectionMode ? `<span class="selection-check" aria-hidden="true">${isSelected ? '✓' : ''}</span>` : ''}<span class="username-label">User:</span>
                     <span class="msg-text-body">${renderedText}</span>
                     <span class="timestamp">${formatMessageDate(msg.fullDate, msg.time)}</span>
                 </div>
             `;
         } else {
-            innerHtml = `
+            innerHtml += `
                 <div class="message-main-row">
-                    <span class="username-label">User:</span>
+                    ${selectionMode ? `<span class="selection-check" aria-hidden="true">${isSelected ? '✓' : ''}</span>` : ''}<span class="username-label">User:</span>
                     <span class="msg-text-body">${renderedText}</span>
                     <span class="timestamp">${formatMessageDate(msg.fullDate, msg.time)}</span>
                 </div>
@@ -617,8 +1060,6 @@ function displayMessages() {
 
         div.innerHTML = innerHtml;
 
-        // Put the marks right after the last piece of content. If the message ends with
-        // a list, they go inside its last item, otherwise they would wrap onto a new line.
         if (marksHtml) {
             const body = div.querySelector('.msg-text-body');
             let host = body;
@@ -630,23 +1071,40 @@ function displayMessages() {
         }
 
         renderReactionBar(msg, div);
+        if (selectionMode) {
+            div.addEventListener('click', (e) => {
+                if (e.target.closest('a, .spoiler, .edited-mark')) return;
+                e.stopPropagation();
+                toggleMessageSelection(msg.id);
+            });
+        }
         container.appendChild(div);
     });
+    syncSelectionBar();
 
-    // Scroll to the latest message.
-    if (container.scrollHeight > container.clientHeight) {
-        container.scrollTop = container.scrollHeight;
-    } else {
-        container.scrollTop = 0;
+    const prevCount = lastSeenMessageCount;
+    const addedCount = Math.max(0, messages.length - prevCount);
+    lastSeenMessageCount = messages.length;
+
+    const wasScrolledUp = isUserScrolledUp && container.scrollHeight > container.clientHeight;
+    if (addedCount > 0 && wasScrolledUp && !currentSearchTerm.trim()) {
+        unreadCount += addedCount;
     }
 
-    // Reattach message interactions.
+    if (!wasScrolledUp || currentSearchTerm.trim()) {
+        unreadCount = 0;
+        if (container.scrollHeight > container.clientHeight) {
+            container.scrollTop = container.scrollHeight;
+        } else {
+            container.scrollTop = 0;
+        }
+    }
+
     attachLongPress();
     attachScrollCancel();
-
-    // Refresh related UI.
     applyFontSize();
     renderPinnedBar();
+    setupJumpToPresent();
 }
 
 function updateCharCounter() {
@@ -671,7 +1129,6 @@ function setupSearch() {
         searchIconBtn.addEventListener('click', () => {
             mainHeader.style.display = 'none';
             searchHeader.style.display = 'flex';
-            // Force focus to the search input
             setTimeout(() => {
                 if (searchInput) {
                     searchInput.focus();
@@ -706,6 +1163,7 @@ const customEmojis = [
     { id: 'rg_index_up', shortcode: 'index_up', name: 'Index Pointing Up', category: '🚶' },
     { id: 'rg_writing', shortcode: 'writing', name: 'Writing Hand', category: '🚶' },
     { id: 'rg_turkey', shortcode: 'turkey', name: 'Turkey', category: '🐶' },
+    { id: 'rg_shamrock', shortcode: 'shamrock', name: 'Shamrock', category: '🐶' },
     { id: 'rg_sun', shortcode: 'sun', name: 'Sun', category: '🐶' },
     { id: 'rg_cloud', shortcode: 'cloud', name: 'Cloud', category: '🐶' },
     { id: 'rg_umbrella', shortcode: 'umbrella', name: 'Umbrella', category: '🐶' },
@@ -717,12 +1175,14 @@ const customEmojis = [
     { id: 'rg_comet', shortcode: 'comet', name: 'Comet', category: '🐶' },
     { id: 'rg_coffee', shortcode: 'coffee', name: 'Hot Beverage', category: '🍔' },
     { id: 'rg_pumpkin', shortcode: 'pumpkin', name: 'Jack-O-Lantern', category: '⚽' },
+    { id: 'rg_xmas_tree', shortcode: 'xmas_tree', name: 'Christmas Tree', category: '⚽'},
     { id: 'rg_spades', shortcode: 'spades', name: 'Spade Suit', category: '⚽' },
     { id: 'rg_hearts', shortcode: 'hearts', name: 'Heart Suit', category: '⚽' },
     { id: 'rg_diamonds', shortcode: 'diamonds', name: 'Diamond Suit', category: '⚽' },
     { id: 'rg_clubs', shortcode: 'clubs', name: 'Club Suit', category: '⚽' },
     { id: 'rg_chess_pawn', shortcode: 'chess', name: 'Chess Pawn', category: '⚽' },
     { id: 'rg_hotsprings', shortcode: 'hotsprings', name: 'Hot Springs', category: '🚗' },
+    { id: 'rg_anchor', shortcode: 'anchor', name: 'Anchor', category: '🚗' },
     { id: 'rg_airplane', shortcode: 'airplane', name: 'Airplane', category: '🚗' },
     { id: 'rg_telephone', shortcode: 'telephone', name: 'Telephone', category: '💡' },
     { id: 'rg_keyboard', shortcode: 'keyboard', name: 'Keyboard', category: '💡' },
@@ -733,8 +1193,17 @@ const customEmojis = [
     { id: 'rg_hourglass', shortcode: 'hourglass', name: 'Hourglass Done', category: '💡' },
     { id: 'rg_waiting', shortcode: 'waiting', name: 'Hourglass Not Done', category: '💡' },
     { id: 'rg_watch', shortcode: 'watch', name: 'Watch', category: '💡' },
+    { id: 'rg_hammer_pick', shortcode: 'hammer_pick', name: 'Hammer and Pick', category: '💡' },
+    { id: 'rg_swords', shortcode: 'swords', name: 'Crossed Swords', category: '💡' },
+    { id: 'rg_gear', shortcode: 'gear', name: 'Gear', category: '💡' },
+    { id: 'rg_balance', shortcode: 'balance', name: 'Balance Scale', category: '💡' },
+    { id: 'rg_alembic', shortcode: 'alembic', name: 'Alembic', category: '💡' },
+    { id: 'rg_coffin', shortcode: 'coffin', name: 'Coffin', category: '💡' },
+    { id: 'rg_urn', shortcode: 'urn', name: 'Funeral Urn', category: '💡' },
     { id: 'rg_heart_exclamation', shortcode: 'heart_exclamation', name: 'Heart Exclamation', category: '❤️' },
     { id: 'rg_heart', shortcode: 'heart', name: 'Red Heart', category: '❤️' },
+    { id: 'rg_black_circle', shortcode: 'black_circle', name: 'Black Circle', category: '❤️' },
+    { id: 'rg_white_circle', shortcode: 'white_circle', name: 'White Circle', category: '❤️' },
     { id: 'rg_black_square', shortcode: 'black_square', name: 'Black Large Square', category: '❤️' },
     { id: 'rg_white_square', shortcode: 'white_square', name: 'White Large Square', category: '❤️' },
     { id: 'rg_black_medium', shortcode: 'black_medium', name: 'Black Medium Square', category: '❤️' },
@@ -743,6 +1212,7 @@ const customEmojis = [
     { id: 'rg_white_small', shortcode: 'white_small', name: 'White Medium-Small Square', category: '❤️' },
     { id: 'rg_black_tiny', shortcode: 'black_tiny', name: 'Black Small Square', category: '❤️' },
     { id: 'rg_white_tiny', shortcode: 'white_tiny', name: 'White Small Square', category: '❤️' },
+    { id: 'rg_wheelchair_sign', shortcode: 'wheelchair_sign', name: 'Wheelchair Symbol', category: '❤️' },
     { id: 'rg_warning', shortcode: 'warning', name: 'Warning', category: '❤️' },
     { id: 'rg_radioactive', shortcode: 'radioactive', name: 'Radioactive', category: '❤️' },
     { id: 'rg_biohazard', shortcode: 'biohazard', name: 'Biohazard', category: '❤️' },
@@ -770,6 +1240,7 @@ const customEmojis = [
     { id: 'rg_orthodox', shortcode: 'orthodox', name: 'Orthodox Cross', category: '❤️' },
     { id: 'rg_islam', shortcode: 'islam', name: 'Star and Crescent', category: '❤️' },
     { id: 'rg_peace', shortcode: 'peace', name: 'Peace Symbol', category: '❤️' },
+    { id: 'rg_atom', shortcode: 'atom', name: 'Atom Symbol', category: '❤️' },
     { id: 'rg_aries', shortcode: 'aries', name: 'Aries', category: '❤️' },
     { id: 'rg_taurus', shortcode: 'taurus', name: 'Taurus', category: '❤️' },
     { id: 'rg_gemini', shortcode: 'gemini', name: 'Gemini', category: '❤️' },
@@ -785,11 +1256,13 @@ const customEmojis = [
     { id: 'rg_ophiuchus', shortcode: 'ophiuchus', name: 'Ophiuchus', category: '❤️' },
     { id: 'rg_female', shortcode: 'female', name: 'Female Sign', category: '❤️' },
     { id: 'rg_male', shortcode: 'male', name: 'Male Sign', category: '❤️' },
+    { id: 'rg_transgender', shortcode: 'transgender', name: 'Transgender Symbol', category: '❤️' },
     { id: 'rg_multiply', shortcode: 'multiply', name: 'Multiply', category: '❤️' },
+    { id: 'rg_infinity', shortcode: 'infinity', name: 'Infinity', category: '❤️' },
     { id: 'rg_urgent', shortcode: 'urgent', name: 'Double Exclamation Mark', category: '❤️' },
     { id: 'rg_doubt', shortcode: 'doubt', name: 'Exclamation Question Mark', category: '❤️' },
     { id: 'rg_sinewave', shortcode: 'sinewave', name: 'Wavy Dash', category: '❤️' },
-    { id: 'rg_hash', shortcode: 'hash', name: 'Keycap Number Sign', category: '❤️' },
+    { id: 'rg_hashtag', shortcode: 'hashtag', name: 'Keycap Number Sign', category: '❤️' },
     { id: 'rg_asterisk', shortcode: 'asterisk', name: 'Keycap Asterisk', category: '❤️' },
     { id: 'rg_zero', shortcode: 'zero', name: 'Keycap Digit Zero', category: '❤️' },
     { id: 'rg_one', shortcode: 'one', name: 'Keycap Digit One', category: '❤️' },
@@ -802,10 +1275,12 @@ const customEmojis = [
     { id: 'rg_eight', shortcode: 'eight', name: 'Keycap Digit Eight', category: '❤️' },
     { id: 'rg_nine', shortcode: 'nine', name: 'Keycap Digit Nine', category: '❤️' },
     { id: 'rg_info', shortcode: 'info', name: 'Information', category: '❤️' },
-    { id: 'rg_circled_m', shortcode: 'm_button', name: 'Circled M', category: '❤️' },
+    { id: 'rg_m_button', shortcode: 'm_button', name: 'Circled M', category: '❤️' },
     { id: 'rg_congratulations', shortcode: 'congratulations', name: 'Japanese “Congratulations” Button', category: '❤️' },
     { id: 'rg_secret', shortcode: 'secret', name: 'Japanese “Secret” Button', category: '❤️' },
+    { id: 'rg_medical', shortcode: 'medical', name: 'Medical Symbol', category: '❤️' },
     { id: 'rg_recycle', shortcode: 'recycle', name: 'Recycling Symbol', category: '❤️' },
+    { id: 'rg_fleurdelis', shortcode: 'fleurdelis', name: 'Fleur-de-lis', category: '❤️' },
     { id: 'rg_check', shortcode: 'check', name: 'Check Mark Button', category: '❤️' },
     { id: 'rg_checkbox', shortcode: 'checkbox', name: 'Check Box with Check', category: '❤️' },
     { id: 'rg_checkmark', shortcode: 'checkmark', name: 'Check Mark', category: '❤️' },
@@ -949,7 +1424,7 @@ renderCustomEmojis = function(text) {
         '‼️': 'urgent',
         '⁉️': 'doubt',
         '〰️': 'sinewave',
-        '#️⃣': 'hash',
+        '#️⃣': 'hashtag',
         '*️⃣': 'asterisk',
         '0️⃣': 'zero',
         '1️⃣': 'one',
@@ -977,15 +1452,33 @@ renderCustomEmojis = function(text) {
         '©️': 'copyright',
         '®️': 'registered',
         '™️': 'trademark',
+        '🎄': 'xmas_tree',
+        '☘️': 'shamrock',
+        '⚓': 'anchor',
+        '⚒️': 'hammer_pick',
+        '⚔️': 'swords',
+        '⚙️': 'gear',
+        '⚖️': 'balance',
+        '⚗️': 'alembic',
+        '⚰️': 'coffin',
+        '⚱️': 'urn',
+        '♿': 'wheelchair_sign',
+        '⚛️': 'atom',
+        '⚧️': 'transgender',
+        '♾️': 'infinity',
+        '⚕️': 'medical',
+        '⚜️': 'fleurdelis',
+        '⚫': 'black_circle',
+        '⚪': 'white_circle',
     };
     for (const [unicode, shortcode] of Object.entries(unicodeMap)) {
-    const id = shortcodeToId[shortcode];
-    if (id) {
-        const imgTag = `<img src="emojis/${id}.png" class="inline-emoji" alt="${customEmojiMeta[id].name}" title="${customEmojiMeta[id].name}">`;
-        const escaped = unicode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        result = result.replace(new RegExp(escaped, 'g'), imgTag);
+        const id = shortcodeToId[shortcode];
+        if (id) {
+            const imgTag = `<img src="emojis/${id}.png" class="inline-emoji" alt="${customEmojiMeta[id].name}" title="${customEmojiMeta[id].name}">`;
+            const escaped = unicode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            result = result.replace(new RegExp(escaped, 'g'), imgTag);
+        }
     }
-}
     return result;
 };
 
@@ -1030,30 +1523,30 @@ function cancelLongPress() {
 }
 
 function onPointerDown(e) {
+    if (selectionMode) return;
     if (!longPressEnabled) return;
     if (isInteractionBlocked()) return;
 
     const target = e.currentTarget;
     if (!target) return;
 
-    // 1. Handle Right-Click (Instant Popup)
     if (e.button === 2) {
         e.preventDefault();
         const messageId = parseInt(target.getAttribute('data-id'));
         const currentText = messages.find(m => m.id === messageId)?.text || '';
         showMessageMenu(e.clientX, e.clientY, messageId, currentText);
-        return; // Stop here so we don't start the long-press timer
+        return;
     }
 
-    // 2. Handle Left-Click / Touch (Long-Press Timer)
     if (e.button !== undefined && e.button !== 0 && e.button !== -1) return;
     if (e.pointerType === 'touch' && e.isPrimary === false) return;
 
     startX = e.clientX;
     startY = e.clientY;
 
+    const isChristmas = document.body.getAttribute('data-theme') === 'christmas';
     target.style.transition = 'background 0.1s';
-    target.style.background = '#2a2a2a';
+    target.style.background = isChristmas ? '#b7dcf6' : '#2a2a2a';
     setTimeout(() => { target.style.background = ''; }, 150);
 
     cancelLongPress();
@@ -1089,7 +1582,7 @@ function attachLongPress() {
         div.removeEventListener('pointermove', onPointerMove);
         div.removeEventListener('pointerup', onPointerUp);
         div.removeEventListener('pointercancel', onPointerCancel);
-        
+
         div.addEventListener('pointerdown', onPointerDown);
         div.addEventListener('pointermove', onPointerMove);
         div.addEventListener('pointerup', onPointerUp);
@@ -1120,6 +1613,21 @@ function setupEmojiPicker() {
     const hasPreview = previewLarge && previewName && previewShortcode;
 
     let isOpen = false;
+    let categoriesObserver = null;
+
+    function openPicker() {
+        if (!picker) return;
+        picker.style.display = 'flex';
+        isOpen = true;
+        suppressOutsideEmojiCloseUntil = Date.now() + 120;
+        if (typeof setLongPressEnabled === 'function') setLongPressEnabled(false);
+        emojiData['🕒'] = recentEmojis;
+        if (emojiSearch) emojiSearch.value = '';
+        buildCategories();
+        renderGrid(emojiData[activeCategory]);
+        resetPreview();
+        if (categoriesObserver) categoriesObserver.observe(categoriesEl, { attributes: true, subtree: true });
+    }
 
     function closePicker() {
         if (!isOpen) {
@@ -1135,7 +1643,11 @@ function setupEmojiPicker() {
 
     openSharedEmojiPicker = (onSelect) => {
         pendingReactionEmojiSelection = onSelect;
-        if (!isOpen && emojiBtn) emojiBtn.click();
+        if (!isOpen) {
+            openPicker();
+        } else {
+            suppressOutsideEmojiCloseUntil = Date.now() + 120;
+        }
     };
 
     const cancelAnyLongPress = () => {
@@ -1169,6 +1681,31 @@ function setupEmojiPicker() {
                 btn.classList.remove('active');
             }
         });
+    }
+
+    function handleEmojiChosen(emojiId) {
+        cancelAnyLongPress();
+        if (pendingReactionEmojiSelection) {
+            const selectReaction = pendingReactionEmojiSelection;
+            pendingReactionEmojiSelection = null;
+            selectReaction(emojiId);
+            saveRecentEmoji(emojiId);
+            closePicker();
+            resetPreview();
+            reapplyActiveCategory();
+            return;
+        }
+        const input = document.getElementById('messageInput');
+        const shortcode = `:${customEmojiMeta[emojiId].shortcode}:`;
+        const pos = input.selectionStart;
+        const val = input.value;
+        input.value = val.slice(0, pos) + shortcode + val.slice(pos);
+        input.selectionStart = input.selectionEnd = pos + shortcode.length;
+        input.focus();
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        saveRecentEmoji(emojiId);
+        resetPreview();
+        reapplyActiveCategory();
     }
 
     function renderGrid(emojis) {
@@ -1216,28 +1753,7 @@ function setupEmojiPicker() {
             span.addEventListener('click', (e) => {
                 e.stopPropagation();
                 e.preventDefault();
-                cancelAnyLongPress();
-                if (pendingReactionEmojiSelection) {
-                    const selectReaction = pendingReactionEmojiSelection;
-                    pendingReactionEmojiSelection = null;
-                    selectReaction(emojiId);
-                    saveRecentEmoji(emojiId);
-                    closePicker();
-                    resetPreview();
-                    reapplyActiveCategory();
-                    return;
-                }
-                const input = document.getElementById('messageInput');
-                const shortcode = `:${customEmojiMeta[emojiId].shortcode}:`;
-                const pos = input.selectionStart;
-                const val = input.value;
-                input.value = val.slice(0, pos) + shortcode + val.slice(pos);
-                input.selectionStart = input.selectionEnd = pos + shortcode.length;
-                input.focus();
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-                saveRecentEmoji(emojiId);
-                resetPreview();
-                reapplyActiveCategory();
+                handleEmojiChosen(emojiId);
             });
             span.addEventListener('pointerup', () => {
                 setTimeout(reapplyActiveCategory, 10);
@@ -1247,6 +1763,8 @@ function setupEmojiPicker() {
         gridEl.appendChild(wrapper);
         reapplyActiveCategory();
     }
+
+    currentRenderGrid = renderGrid;
 
     function buildCategories() {
         categoriesEl.innerHTML = '';
@@ -1273,19 +1791,17 @@ function setupEmojiPicker() {
         });
     }
 
-    // ========== Emoji search input – no auto‑focus ==========
     if (emojiSearch) {
         emojiSearch.removeAttribute('readonly');
         emojiSearch.style.pointerEvents = 'auto';
-        
-        // Ensure it receives focus only when tapped (no auto-focus)
+
         const focusSearch = (e) => {
             e.stopPropagation();
             emojiSearch.focus();
         };
         emojiSearch.addEventListener('click', focusSearch);
         emojiSearch.addEventListener('touchstart', focusSearch);
-        
+
         emojiSearch.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
             e.preventDefault();
@@ -1343,28 +1859,7 @@ function setupEmojiPicker() {
                 span.addEventListener('click', (e) => {
                     e.stopPropagation();
                     e.preventDefault();
-                    cancelAnyLongPress();
-                    if (pendingReactionEmojiSelection) {
-                        const selectReaction = pendingReactionEmojiSelection;
-                        pendingReactionEmojiSelection = null;
-                        selectReaction(emojiId);
-                        saveRecentEmoji(emojiId);
-                        closePicker();
-                        resetPreview();
-                        reapplyActiveCategory();
-                        return;
-                    }
-                    const input = document.getElementById('messageInput');
-                    const shortcode = `:${customEmojiMeta[emojiId].shortcode}:`;
-                    const pos = input.selectionStart;
-                    const val = input.value;
-                    input.value = val.slice(0, pos) + shortcode + val.slice(pos);
-                    input.selectionStart = input.selectionEnd = pos + shortcode.length;
-                    input.focus();
-                    input.dispatchEvent(new Event('input', { bubbles: true }));
-                    saveRecentEmoji(emojiId);
-                    resetPreview();
-                    reapplyActiveCategory();
+                    handleEmojiChosen(emojiId);
                 });
                 span.addEventListener('pointerup', () => {
                     setTimeout(reapplyActiveCategory, 10);
@@ -1380,8 +1875,6 @@ function setupEmojiPicker() {
     renderGrid(emojiData[activeCategory]);
     resetPreview();
 
-    let categoriesObserver = null;
-    if (categoriesObserver) categoriesObserver.disconnect();
     categoriesObserver = new MutationObserver((mutations) => {
         mutations.forEach((mutation) => {
             if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
@@ -1392,7 +1885,6 @@ function setupEmojiPicker() {
             }
         });
     });
-    categoriesObserver.observe(categoriesEl, { attributes: true, subtree: true });
 
     picker.addEventListener('pointerdown', (e) => {
         cancelAnyLongPress();
@@ -1405,28 +1897,24 @@ function setupEmojiPicker() {
         e.stopPropagation();
         cancelAnyLongPress();
         if (!isOpen) {
-            picker.style.display = 'flex';
-            isOpen = true;
-            if (typeof setLongPressEnabled === 'function') setLongPressEnabled(false);
-            emojiData['🕒'] = recentEmojis;
-            if (emojiSearch) emojiSearch.value = '';
-            buildCategories();
-            renderGrid(emojiData[activeCategory]);
-            resetPreview();
-            if (categoriesObserver) categoriesObserver.observe(categoriesEl, { attributes: true, subtree: true });
-            // *** NO AUTOMATIC FOCUS *** – removed the setTimeout that focused the search input
+            openPicker();
         } else {
             closePicker();
         }
     });
 
     document.addEventListener('click', (e) => {
-        if (isOpen && !picker.contains(e.target) && e.target !== emojiBtn) {
+        if (Date.now() < suppressOutsideEmojiCloseUntil) return;
+        if (
+            isOpen &&
+            !picker.contains(e.target) &&
+            e.target !== emojiBtn &&
+            !e.target.closest('#reactSelectedBtn, .reaction-add-btn')
+        ) {
             closePicker();
         }
     });
 }
-
 
 // ---------- Settings Panel ----------
 function setupSettings() {
@@ -1439,7 +1927,6 @@ function setupSettings() {
     const settingsVersionSpan = document.getElementById('settingsVersion');
     const versionFooter = document.getElementById('versionNumber');
 
-    // Remove old global reactions setting
     const legacyReactionsToggle = document.getElementById('reactionsEnabledToggle');
     if (legacyReactionsToggle) {
         const legacyRow = legacyReactionsToggle.closest(
@@ -1455,7 +1942,6 @@ function setupSettings() {
 
     if (!settingsBtn || !settingsModal) return;
 
-    // Update settings display
     function updateUI() {
         if (fontSizeSelect) {
             fontSizeSelect.value = settings.fontSize;
@@ -1475,7 +1961,6 @@ function setupSettings() {
         }
     }
 
-    // 1. Font Size Logic
     if (fontSizeSelect) {
         fontSizeSelect.addEventListener('change', (e) => {
             settings.fontSize = parseInt(e.target.value);
@@ -1484,7 +1969,6 @@ function setupSettings() {
         });
     }
 
-    // 2. Enter Key Logic
     if (enterToSendSelect) {
         enterToSendSelect.addEventListener('change', (e) => {
             settings.enterToSend = e.target.value === 'on';
@@ -1492,7 +1976,6 @@ function setupSettings() {
         });
     }
 
-    // 3. Theme Logic
     if (themeSelect) {
         const headerTitle = document.querySelector('.header-left h1');
         const headerTagline = document.querySelector('.header-left .tagline');
@@ -1520,32 +2003,27 @@ function setupSettings() {
             updateHeaderTexts(theme);
         }
 
-        // Apply saved theme on startup
         const savedTheme =
             localStorage.getItem('roomgather_theme') || 'midnight';
 
         applyTheme(savedTheme);
 
-        // Listen for theme changes
         themeSelect.addEventListener('change', (e) => {
             applyTheme(e.target.value);
         });
     }
 
-    // 4. Open Settings Modal
     settingsBtn.addEventListener('click', () => {
         updateUI();
         settingsModal.style.display = 'flex';
     });
 
-    // 5. Close Settings Modal
     if (closeSettingsBtn) {
         closeSettingsBtn.addEventListener('click', () => {
             settingsModal.style.display = 'none';
         });
     }
 
-    // Close when clicking outside the modal
     window.addEventListener('click', (e) => {
         if (e.target === settingsModal) {
             settingsModal.style.display = 'none';
@@ -1567,6 +2045,32 @@ function attachScrollCancel() {
     if (mc) { mc.removeEventListener('scroll', cancelLongPress); mc.addEventListener('scroll', cancelLongPress); }
 }
 
+function getSelectedMessageText(messageId) {
+    const messageElement = document.querySelector(`.message[data-id="${messageId}"]`);
+    const body = messageElement?.querySelector('.msg-text-body');
+    const selection = window.getSelection();
+
+    if (!body || !selection || selection.isCollapsed || !selection.toString().trim()) return null;
+
+    try {
+        const range = selection.getRangeAt(0);
+        if (!body.contains(range.startContainer) || !body.contains(range.endContainer)) return null;
+
+        const rawText = selection.toString();
+        const text = rawText.trim();
+        const leadingTrim = rawText.length - rawText.trimStart().length;
+        const startRange = document.createRange();
+        startRange.selectNodeContents(body);
+        startRange.setEnd(range.startContainer, range.startOffset);
+        const start = startRange.toString().length + leadingTrim;
+        const end = start + text.length;
+
+        return { text, start, end };
+    } catch (error) {
+        return null;
+    }
+}
+
 // ---------- context menu ----------
 let activeMenu = null;
 
@@ -1575,9 +2079,10 @@ function showMessageMenu(x, y, messageId, currentText) {
     closeMessageMenu();
 
     const msg = messages.find(m => m.id === messageId);
+    const selectedQuote = getSelectedMessageText(messageId);
     const pinLabel = msg && msg.pinned ? 'Unpin' : 'Pin';
     const bookmarkLabel = msg && msg.bookmarked ? 'Unbookmark' : 'Bookmark';
-    const reactionLabel = msg && msg.reactionsEnabled ? 'Disable reactions' : 'Add reaction';
+    const reactionLabel = msg && msg.reactionsEnabled ? 'Disable Reactions' : 'Add Reaction';
 
     const menu = document.createElement('div');
     menu.className = 'context-menu';
@@ -1586,10 +2091,23 @@ function showMessageMenu(x, y, messageId, currentText) {
             <img src="icons/reply.png" width="20" height="20" alt="Reply">
             Reply
         </div>
+        <div class="context-menu-item quote-item" data-id="${messageId}">
+            <img src="icons/quote.png" width="20" height="20" alt="Quote">
+            Quote
+        </div>
+        <div class="context-menu-item select-item" data-id="${messageId}">
+            <img src="icons/select.png" width="20" height="20" alt="Select">
+            Select
+        </div>
         <div class="context-menu-item edit-item" data-id="${messageId}">
             <img src="icons/edit.png" width="20" height="20" alt="Edit">
             Edit
         </div>
+        ${(msg && Array.isArray(msg.editHistory) && msg.editHistory.length > 0) ? `
+        <div class="context-menu-item history-item" data-id="${messageId}">
+            <img src="icons/edit_history.png" width="20" height="20" alt="Edit History">
+            Edit History
+        </div>` : ''}
         <div class="context-menu-item copy-item" data-id="${messageId}">
             <img src="icons/copy.png" width="20" height="20" alt="Copy">
             Copy
@@ -1607,11 +2125,11 @@ function showMessageMenu(x, y, messageId, currentText) {
             <span class="reaction-toggle-label">${reactionLabel}</span>
         </div>
         <div class="context-menu-item delete-item" data-id="${messageId}">
-            <img src="icons/reddelete.png" width="20" height="20" alt="Delete">
+            <img src="icons/delete_red.png" width="20" height="20" alt="Delete">
             Delete
         </div>
     `;
-    
+
     document.body.appendChild(menu);
     activeMenu = menu;
 
@@ -1639,21 +2157,47 @@ function showMessageMenu(x, y, messageId, currentText) {
         closeMessageMenu();
         showReplyIndicator(id, text);
     });
-    
+
+    menu.querySelector('.quote-item').addEventListener('click', () => {
+        const id = parseInt(menu.querySelector('.quote-item').getAttribute('data-id'), 10);
+        const originalText = messages.find(m => m.id === id)?.text || '';
+        closeMessageMenu();
+
+        if (selectedQuote) {
+            openQuoteBar(id, selectedQuote.text, selectedQuote.start, selectedQuote.end);
+        } else {
+            openQuoteBar(id, originalText);
+        }
+    });
+
+    menu.querySelector('.select-item').addEventListener('click', () => {
+        const id = parseInt(menu.querySelector('.select-item').getAttribute('data-id'), 10);
+        enterSelectionMode(id);
+    });
+
     menu.querySelector('.edit-item').addEventListener('click', () => {
         const id = parseInt(menu.querySelector('.edit-item').getAttribute('data-id'));
         const originalText = messages.find(m => m.id === id)?.text || '';
         closeMessageMenu();
         startInlineEdit(id, originalText);
     });
-    
+
+    const historyItem = menu.querySelector('.history-item');
+    if (historyItem) {
+        historyItem.addEventListener('click', () => {
+            const id = parseInt(historyItem.getAttribute('data-id'), 10);
+            closeMessageMenu();
+            openEditHistoryModal(id);
+        });
+    }
+
     menu.querySelector('.copy-item').addEventListener('click', () => {
         const id = parseInt(menu.querySelector('.copy-item').getAttribute('data-id'));
         const text = messages.find(m => m.id === id)?.text || '';
         if (text) navigator.clipboard.writeText(text);
         closeMessageMenu();
     });
-    
+
     menu.querySelector('.bookmark-item').addEventListener('click', () => {
         const id = parseInt(menu.querySelector('.bookmark-item').getAttribute('data-id'));
         toggleBookmark(id);
@@ -1665,7 +2209,7 @@ function showMessageMenu(x, y, messageId, currentText) {
         togglePin(id);
         closeMessageMenu();
     });
-    
+
     menu.querySelector('.reaction-toggle-item').addEventListener('click', () => {
         const id = parseInt(menu.querySelector('.reaction-toggle-item').getAttribute('data-id'), 10);
         const targetMessage = messages.find(item => item.id === id);
@@ -1691,7 +2235,6 @@ function showMessageMenu(x, y, messageId, currentText) {
     };
     menuCloseHandler = closeHandler;
     setTimeout(() => {
-        // Only attach if this menu is still the active one.
         if (menuCloseHandler === closeHandler) {
             document.addEventListener('click', closeHandler);
             document.addEventListener('touchstart', closeHandler);
@@ -1721,6 +2264,14 @@ function closeDeleteModal() { deleteModal.style.display = 'none'; pendingDeleteI
 
 if (deleteCancelBtn) deleteCancelBtn.addEventListener('click', closeDeleteModal);
 if (deleteConfirmBtn) deleteConfirmBtn.addEventListener('click', () => {
+    if (pendingBatchDelete) {
+        messages = messages.filter(m => !selectedMessageIds.has(m.id));
+        if (messages.length === 0) nextId = 1;
+        saveMessages();
+        exitSelectionMode();
+        closeDeleteModal();
+        return;
+    }
     if (pendingDeleteId !== null) {
         messages = messages.filter(m => m.id !== pendingDeleteId);
         if (messages.length === 0) nextId = 1;
@@ -1734,6 +2285,10 @@ function togglePin(messageId) {
     const msg = messages.find(m => m.id === messageId);
     if (!msg) return;
     msg.pinned = !msg.pinned;
+    delete msg.pinnedAt;
+    delete msg.pinnedTime;
+    delete msg.lastPinnedAt;
+    delete msg.lastPinnedTime;
     saveMessages();
     displayMessages();
 }
@@ -1759,7 +2314,6 @@ function renderPinnedBar() {
 
     pinnedBar.classList.add('visible');
 
-    // Start collapsed when the bar first appears
     if (!pinnedBar.dataset.initialized) {
         pinnedBar.classList.add('collapsed');
         pinnedBar.dataset.initialized = 'true';
@@ -1778,8 +2332,10 @@ function renderPinnedBar() {
         const formatted = applyFormatting(escaped, m.id);
         const rendered = renderCustomEmojis(formatted);
 
+        const pinDateText = formatMessageDate(m.fullDate, m.time);
         item.innerHTML = `
             <span class="pinned-text">${rendered}</span>
+            <span class="pinned-date">${escapeHtml(pinDateText)}</span>
         `;
 
         item.addEventListener('click', (e) => {
@@ -1806,7 +2362,6 @@ function renderPinnedBar() {
         pinnedList.appendChild(item);
     });
 
-    // Attach the toggle listener only once
     if (!pinnedHeader.dataset.wired) {
         pinnedHeader.dataset.wired = 'true';
 
@@ -1826,6 +2381,20 @@ function toggleBookmark(messageId) {
     const msg = messages.find(m => m.id === messageId);
     if (!msg) return;
     msg.bookmarked = !msg.bookmarked;
+    if (msg.bookmarked) {
+        const stamp = getCurrentFullTimestamp();
+        if (!msg.bookmarkedAt) {
+            msg.bookmarkedAt = stamp.fullDate;
+            msg.bookmarkedTime = stamp.time;
+        }
+        msg.lastBookmarkedAt = stamp.fullDate;
+        msg.lastBookmarkedTime = stamp.time;
+    } else {
+        delete msg.bookmarkedAt;
+        delete msg.bookmarkedTime;
+        delete msg.lastBookmarkedAt;
+        delete msg.lastBookmarkedTime;
+    }
     saveMessages();
     displayMessages();
 }
@@ -1860,12 +2429,23 @@ function setupBookmarks() {
             item.innerHTML = `
                 <div class="bookmark-message">${rendered}</div>
                 <div class="bookmark-date">
-                    ${formatMessageDate(m.fullDate, m.time)}
+                    ${escapeHtml(
+                        m.bookmarkedAt
+                            ? (() => {
+                                const firstStr = formatMessageDate(m.bookmarkedAt, m.bookmarkedTime || m.time);
+                                const latestAt = m.lastBookmarkedAt || m.bookmarkedAt;
+                                const latestTime = m.lastBookmarkedTime || m.bookmarkedTime || m.time;
+                                const latestStr = formatMessageDate(latestAt, latestTime);
+                                return latestStr !== firstStr
+                                    ? `Bookmarked ${firstStr} · latest ${latestStr}`
+                                    : `Bookmarked ${firstStr}`;
+                            })()
+                            : formatMessageDate(m.fullDate, m.time)
+                    )}
                 </div>
             `;
 
             item.addEventListener('click', (e) => {
-                // Let links open normally, and let spoilers reveal without jumping.
                 if (e.target.closest('a, .spoiler')) return;
 
                 bookmarksModal.style.display = 'none';
@@ -1895,7 +2475,7 @@ function setupBookmarks() {
     if (bookmarksBtn) {
         bookmarksBtn.addEventListener('click', () => {
             closeMessageMenu();
-            renderBookmarks(); // always show the current bookmarks
+            renderBookmarks();
             bookmarksModal.style.display = 'flex';
         });
     }
@@ -1912,7 +2492,6 @@ function setupBookmarks() {
 }
 
 // ---------- inline edit ----------
-
 function startInlineEdit(messageId, originalText) {
     const messageDiv = document.querySelector(`.message[data-id='${messageId}']`);
     if (!messageDiv) return;
@@ -1934,14 +2513,12 @@ function startInlineEdit(messageId, originalText) {
 
     input.value = originalText;
 
-    // Auto-resize without forcing the scrollbar to the bottom
     function resizeEditInput() {
         const previousScrollTop = input.scrollTop;
 
         input.style.height = 'auto';
         input.style.height = input.scrollHeight + 'px';
 
-        // Preserve the existing scroll position
         input.scrollTop = previousScrollTop;
     }
 
@@ -1960,6 +2537,21 @@ function startInlineEdit(messageId, originalText) {
                 const msg = messages.find(m => m.id === messageId);
 
                 if (msg) {
+                    const stamp = getCurrentFullTimestamp();
+                    msg.editHistory = Array.isArray(msg.editHistory) ? msg.editHistory : [];
+                    if (msg.editHistory.length === 0) {
+                        msg.editHistory.push({
+                            text: msg.fullDate ? msg.text : originalText,
+                            editedAt: msg.fullDate || stamp.fullDate,
+                            time: msg.time || stamp.time,
+                            initial: true
+                        });
+                    }
+                    msg.editHistory.push({
+                        text: normalizeEmojiShortcodes(newText),
+                        editedAt: stamp.fullDate,
+                        time: stamp.time
+                    });
                     msg.text = normalizeEmojiShortcodes(newText);
                     msg.edited = true;
                     saveMessages();
@@ -1984,7 +2576,6 @@ function startInlineEdit(messageId, originalText) {
 }
 
 // ---------- add message ----------
-// ---------- add message ----------
 function addMessage(text) {
     if (!text.trim()) return;
     const normalizedText = normalizeEmojiShortcodes(text);
@@ -1992,22 +2583,38 @@ function addMessage(text) {
     const newMsg = { id: nextId++, text: normalizedText, fullDate, time, edited: false };
     if (pendingReply) {
         newMsg.replyTo = { id: pendingReply.id, text: normalizeEmojiShortcodes(pendingReply.text) };
+        if (pendingReply.quotedText) {
+            newMsg.quotedText = normalizeEmojiShortcodes(pendingReply.quotedText);
+            if (Number.isInteger(pendingReply.quoteStart) && Number.isInteger(pendingReply.quoteEnd)) {
+                newMsg.quoteStart = pendingReply.quoteStart;
+                newMsg.quoteEnd = pendingReply.quoteEnd;
+            }
+        }
         cancelReply();
+    }
+    if (pendingQuote) {
+        newMsg.quote = {
+            id: pendingQuote.id,
+            text: normalizeEmojiShortcodes(pendingQuote.text),
+            ...(Number.isInteger(pendingQuote.quoteStart) && Number.isInteger(pendingQuote.quoteEnd)
+                ? { quoteStart: pendingQuote.quoteStart, quoteEnd: pendingQuote.quoteEnd }
+                : {})
+        };
+        cancelQuote();
     }
     messages.push(newMsg);
     saveMessages();
     displayMessages();
     const input = document.getElementById('messageInput');
-    if (input) { 
+    if (input) {
         input.value = '';
         localStorage.removeItem('roomgather_draft');
-        updateCharCounter(); 
-        
-        // Reset the height back to standard
-        input.style.height = '40px'; 
+        updateCharCounter();
+
+        input.style.height = '40px';
         input.style.overflowY = 'hidden';
-        
-        input.focus(); 
+
+        input.focus();
     }
 }
 
@@ -2032,18 +2639,15 @@ if (versionFooter) {
     versionFooter.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-// ---------- send button ----------
 // ---------- send button & input auto-resize ----------
 const sendBtn = document.getElementById('sendBtn');
 const messageInputElem = document.getElementById('messageInput');
 
-// The auto-resize function (Mobile-safe, no 0px collapse)
 function resizeMainInput() {
     messageInputElem.style.height = 'auto';
     const scrollH = messageInputElem.scrollHeight;
-    const maxH = 120; // Must match CSS max-height
-    
-    // If it's just one line, lock it back to the standard 40px
+    const maxH = 120;
+
     if (messageInputElem.value === '' || scrollH <= 40) {
         messageInputElem.style.height = '40px';
         messageInputElem.style.overflowY = 'hidden';
@@ -2054,15 +2658,13 @@ function resizeMainInput() {
 }
 
 if (messageInputElem) {
-    // 1. Restore draft on load
     const savedDraft = localStorage.getItem('roomgather_draft');
     if (savedDraft) {
         messageInputElem.value = savedDraft;
         updateCharCounter();
         resizeMainInput();
     }
-    
-    // 2. Listen for input (saves draft + resizes)
+
     messageInputElem.addEventListener('input', (e) => {
         localStorage.setItem('roomgather_draft', e.target.value);
         updateCharCounter();
@@ -2078,10 +2680,9 @@ function handleSend() {
 
 if (sendBtn) sendBtn.addEventListener('click', handleSend);
 
-// ---------- Enter to send (setting, off by default; Shift+Enter = new line) ----------
 if (messageInputElem) {
     messageInputElem.addEventListener('keydown', (e) => {
-        if (!settings.enterToSend) return;   // default: Enter makes a new line
+        if (!settings.enterToSend) return;
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
             handleSend();
@@ -2097,6 +2698,9 @@ function exportChat() {
         let line = `[${stamp}] User: ${m.text}`;
         if (m.replyTo) {
             line = `[${stamp}] User (replying to "${(m.replyTo.text || '').replace(/\s+/g, ' ')}"): ${m.text}`;
+        }
+        if (m.quote && m.quote.text) {
+            line += ` [quoted: "${String(m.quote.text).replace(/\s+/g, ' ')}"]`;
         }
         if (m.edited) line += ' (edited)';
         return line;
@@ -2139,7 +2743,6 @@ function createSelectionMenu() {
             <img src="icons/select_all.png" width="16" height="16" alt="Select All"> Select All
         </div>
     `;
-    // Keep focus (and the selection) in the textarea when tapping the menu.
     menu.addEventListener('mousedown', (e) => e.preventDefault());
     menu.addEventListener('pointerdown', (e) => e.stopPropagation());
     document.body.appendChild(menu);
@@ -2240,24 +2843,67 @@ function setupSelectionMenu() {
     });
 }
 
+// ---------- Reply / exact quote navigation ----------
+function createTextRangeAtOffsets(root, start, end) {
+    if (!root || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return null;
 
-// ---------- Reply preview navigation ----------
-function jumpToRepliedMessage(messageId) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let total = 0;
+    let node;
+    while ((node = walker.nextNode())) {
+        const length = node.nodeValue.length;
+        nodes.push({ node, start: total, end: total + length });
+        total += length;
+    }
+    if (end > total) return null;
+
+    const locate = (offset, isEnd) => {
+        for (let i = 0; i < nodes.length; i++) {
+            const item = nodes[i];
+            if (offset < item.end || (isEnd && offset === item.end)) {
+                return { node: item.node, offset: Math.max(0, Math.min(item.node.nodeValue.length, offset - item.start)) };
+            }
+        }
+        const last = nodes[nodes.length - 1];
+        return last ? { node: last.node, offset: last.node.nodeValue.length } : null;
+    };
+
+    const a = locate(start, false);
+    const b = locate(end, true);
+    if (!a || !b) return null;
+    const range = document.createRange();
+    range.setStart(a.node, a.offset);
+    range.setEnd(b.node, b.offset);
+    return range;
+}
+
+function jumpToRepliedMessage(messageId, quoteStart = null, quoteEnd = null) {
     if (messageId === undefined || messageId === null || messageId === '') return;
 
     const target = Array.from(document.querySelectorAll('.message[data-id]'))
         .find(element => element.dataset.id === String(messageId));
-
     if (!target) return;
 
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    target.classList.remove('highlight-message');
-    void target.offsetWidth;
-    target.classList.add('highlight-message');
 
-    window.setTimeout(() => {
+    const body = target.querySelector('.msg-text-body');
+    const exactRange = body && Number.isInteger(quoteStart) && Number.isInteger(quoteEnd)
+        ? createTextRangeAtOffsets(body, quoteStart, quoteEnd) : null;
+
+    if (exactRange && window.CSS?.highlights && window.Highlight) {
+        const highlightName = 'roomgather-exact-quote';
+        window.CSS.highlights.set(highlightName, new Highlight(exactRange));
+        window.clearTimeout(window.roomgatherQuoteHighlightTimer);
+        window.roomgatherQuoteHighlightTimer = window.setTimeout(() => {
+            window.CSS?.highlights?.delete(highlightName);
+        }, 1800);
+    } else {
         target.classList.remove('highlight-message');
-    }, 1500);
+        void target.offsetWidth;
+        target.classList.add('highlight-message');
+        window.setTimeout(() => target.classList.remove('highlight-message'), 1500);
+    }
 }
 
 function setupReplyPreviewNavigation() {
@@ -2271,7 +2917,9 @@ function setupReplyPreviewNavigation() {
         if (messageId === undefined) return;
 
         event.preventDefault();
-        jumpToRepliedMessage(messageId);
+        const quoteStart = preview.dataset.quoteStart === undefined ? null : Number(preview.dataset.quoteStart);
+        const quoteEnd = preview.dataset.quoteEnd === undefined ? null : Number(preview.dataset.quoteEnd);
+        jumpToRepliedMessage(messageId, quoteStart, quoteEnd);
     });
 
     document.addEventListener('keydown', (event) => {
@@ -2280,7 +2928,89 @@ function setupReplyPreviewNavigation() {
         if (!preview) return;
 
         event.preventDefault();
-        jumpToRepliedMessage(preview.dataset.replyToId);
+        const quoteStart = preview.dataset.quoteStart === undefined ? null : Number(preview.dataset.quoteStart);
+        const quoteEnd = preview.dataset.quoteEnd === undefined ? null : Number(preview.dataset.quoteEnd);
+        jumpToRepliedMessage(preview.dataset.replyToId, quoteStart, quoteEnd);
+    });
+}
+
+// ---------- Edit History ----------
+function openEditHistoryModal(messageId) {
+    const modal = document.getElementById('editHistoryModal');
+    const list = document.getElementById('editHistoryList');
+    if (!modal || !list) return;
+
+    const msg = messages.find(m => m.id === messageId);
+    list.innerHTML = '';
+
+    if (!msg) {
+        list.innerHTML = '<p class="edit-history-empty">Message not found.</p>';
+        modal.style.display = 'flex';
+        return;
+    }
+
+    const history = Array.isArray(msg.editHistory) ? msg.editHistory : [];
+    if (history.length === 0) {
+        list.innerHTML = `<p class="edit-history-empty">Earlier revisions were not recorded for this message.</p>`;
+        modal.style.display = 'flex';
+        return;
+    }
+
+    const entries = [...history].reverse();
+    entries.forEach((entry, idx) => {
+        const isCurrent = idx === 0;
+        const isOriginal = Boolean(entry.initial);
+        const card = document.createElement('div');
+        card.className = 'edit-history-entry' + (isCurrent ? ' is-current' : '');
+
+        const label = isCurrent ? 'Current' : (isOriginal ? 'Original' : `Revision ${entries.length - idx}`);
+        const stampText = entry.editedAt ? formatMessageDate(entry.editedAt, entry.time || '') : (entry.time || '');
+        const renderedText = renderMessageHtml(entry.text, `${msg.id}-hist-${idx}`);
+
+        card.innerHTML = `
+            <div class="edit-history-meta">
+                <span class="edit-history-label">${escapeHtml(label)}</span>
+                <span>${escapeHtml(stampText)}</span>
+            </div>
+            <div class="edit-history-text">${renderedText}</div>
+        `;
+        list.appendChild(card);
+    });
+
+    modal.style.display = 'flex';
+}
+
+function setupEditHistory() {
+    const modal = document.getElementById('editHistoryModal');
+    const closeBtn = document.getElementById('closeEditHistoryBtn');
+
+    if (closeBtn && modal) {
+        closeBtn.addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+    }
+
+    if (modal) {
+        window.addEventListener('click', (e) => {
+            if (e.target === modal) modal.style.display = 'none';
+        });
+    }
+
+    document.addEventListener('click', (e) => {
+        const mark = e.target.closest('.edited-mark');
+        if (!mark) return;
+        e.stopPropagation();
+        const id = parseInt(mark.dataset.id, 10);
+        if (!Number.isNaN(id)) openEditHistoryModal(id);
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const mark = e.target.closest('.edited-mark');
+        if (!mark) return;
+        e.preventDefault();
+        const id = parseInt(mark.dataset.id, 10);
+        if (!Number.isNaN(id)) openEditHistoryModal(id);
     });
 }
 
@@ -2295,5 +3025,7 @@ document.addEventListener('DOMContentLoaded', function() {
     displayMessages();
     renderPinnedBar();
     setupBookmarks();
+    setupEditHistory();
     setupReplyPreviewNavigation();
+    setupJumpToPresent();
 });

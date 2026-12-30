@@ -20,7 +20,8 @@
         <div class="pinned-bar" id="pinnedBar"><div class="pinned-header" id="pinnedHeader"><span style="display:flex;align-items:center;gap:6px;"><img src="icons/pin.png" width="14" height="14" alt="Pinned" style="image-rendering:pixelated;"><span id="pinnedCount">0</span> pinned</span><span class="pinned-toggle" id="pinnedToggle">▾</span></div><div id="pinnedList"></div></div>
         <div class="messages" id="messages"></div>
         <div class="bottom-bar">
-            <div id="replyIndicator" class="reply-indicator" style="display:none;"><span class="reply-text">Replying to: <span id="replyPreviewText"></span></span><button id="cancelReplyBtn" class="cancel-reply">✕</button></div>
+            
+            <div id="quoteBar" class="reply-indicator quote-bar" style="display:none;"><div class="quote-bar-top"><span class="quote-bar-label">Choose text:</span><div class="quote-bar-actions"><button id="confirmQuoteBtn" class="quote-confirm-btn" type="button">Quote</button><button id="cancelQuoteBtn" class="cancel-reply quote-cancel-btn" type="button">Cancel</button></div></div><div id="quoteSelectableText" class="quote-selectable-text"></div></div><div id="quoteIndicator" class="reply-indicator quote-indicator" style="display:none;"><div class="quote-indicator-body"><span class="quote-indicator-label">Quoted:</span><div id="quotePreviewText" class="quote-indicator-content"></div></div><button id="clearQuoteIndicatorBtn" class="cancel-reply" type="button" aria-label="Clear quote">✕</button></div><div id="replyIndicator" class="reply-indicator" style="display:none;"><span class="reply-text">Replying to: <span id="replyPreviewText"></span></span><button id="cancelReplyBtn" class="cancel-reply">✕</button></div>
             <div class="input-area"><div class="input-wrapper"><textarea id="messageInput" rows="1" placeholder="Type a message..."></textarea><span id="charCounter" class="char-counter-overlay">0</span></div><button class="emoji-btn" id="emojiBtn"><img src="icons/emoji.png" width="24" height="24" alt="Emoji"></button><button id="sendBtn"><img src="icons/send.png" width="36" height="36" alt="Send"></button></div>
         </div>
     </div>
@@ -37,19 +38,33 @@
         <option value="halloween">Halloween</option>
         <option value="bluegather">Bluegather</option>
         <option value="thanksgiving">Thanksgiving</option>
+        <option value="christmas">Christmas</option>
     </select>
 </div>
                 <div class="setting-item"><label>Enter key</label><select id="enterToSendSelect"><option value="off" selected>New line</option><option value="on">Send message</option></select></div>
                 <div class="setting-item reactions-setting-item"><label for="reactionsEnabledToggle">Enable reactions</label><label class="toggle-switch" aria-label="Enable or disable reactions"><input type="checkbox" id="reactionsEnabledToggle" checked><span class="toggle-slider"></span></label></div>
                 <div class="setting-item export-item"><button id="settingsExportBtn" class="settings-export-btn">Export Chat (.txt)</button></div>
-                <div class="setting-item version-item"><label>Version</label><span id="settingsVersion" class="version-text">v0.18</span></div>
+                <div class="setting-item version-item"><label>Version</label><span id="settingsVersion" class="version-text">v0.19</span></div>
             </div>
             <div class="modal-footer"><button id="closeSettingsBtn" class="modal-cancel">Close</button></div>
         </div>
     </div>
     <div id="bookmarksModal" class="modal" style="display:none;"><div class="modal-content"><div class="modal-header"><span class="modal-icon"><img src="icons/bookmark.png" width="30" height="30" alt="Bookmark"></span><h2>Bookmarks</h2></div><div class="modal-body" id="bookmarksList" style="max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div><div class="modal-footer"><button id="closeBookmarksBtn" class="modal-cancel">Close</button></div></div></div>
     <div id="deleteModal" class="modal" style="display:none;"><div class="modal-content"><div class="modal-header"><span class="modal-icon"><img src="icons/delete.png" width="30" height="30" alt="Delete"></span><h2>Delete Message?</h2></div><div class="modal-body"><p>This message will be permanently deleted. This action cannot be undone.</p></div><div class="modal-footer"><button id="deleteCancelBtn" class="modal-cancel">Cancel</button><button id="deleteConfirmBtn" class="modal-confirm">Delete</button></div></div></div>
-    <div class="footer-version" id="versionNumber">v0.18</div>
+    <div class="footer-version" id="versionNumber">v0.19</div>
     <script src="script.js"></script>
+
+    <div id="editHistoryModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Edit History</h2>
+            </div>
+            <div id="editHistoryList" class="modal-body"></div>
+            <div class="modal-footer">
+                <button id="closeEditHistoryBtn" class="modal-cancel">Close</button>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>

@@ -2079,7 +2079,8 @@ body[data-theme="bluegather"] .inline-highlight {
 body[data-theme="christmas"] {
     background: #5da4d6;
     position: relative;
-    overflow: hidden;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 /* Falling snow layer 1 (larger, slower flakes) */
@@ -2712,4 +2713,65 @@ body[data-theme="christmas"] .spoiler.revealed blockquote {
     background-color: #cbe8fa;
     border-left: 4px solid #2e7d32;
     color: #0d3b4c;
+}
+
+/* ---------- v0.19 Post-Launch Fixes (Christmas Theme) ---------- */
+/* 4. Down arrow (scroll-to-bottom) icon -> black */
+body[data-theme="christmas"] .jump-to-present-btn img.jump-arrow {
+    filter: brightness(0);
+}
+
+/* 5. Add reaction (+) icon -> black */
+body[data-theme="christmas"] .reaction-add-btn img {
+    filter: brightness(0);
+}
+
+/* 6. Selection checks & selection bar buttons -> white text/check */
+body[data-theme="christmas"] .selection-check {
+    background: #14262b;
+    border-color: #14262b;
+    color: #ffffff;
+}
+body[data-theme="christmas"] .message.is-selected .selection-check {
+    background: #1E88E5;
+    border-color: #1E88E5;
+    color: #ffffff;
+}
+body[data-theme="christmas"] .selection-action-btn {
+    background: #14262b;
+    color: #ffffff;
+    border-color: #2c4a52;
+}
+body[data-theme="christmas"] .selection-action-btn:hover:not(:disabled) {
+    background: #223b42;
+}
+
+/* 7. Quote windows -> white */
+body[data-theme="christmas"] .quote-bar,
+body[data-theme="christmas"] .quote-indicator,
+body[data-theme="christmas"] .quote-selectable-text,
+body[data-theme="christmas"] .message-quote-preview {
+    background: #ffffff;
+    color: #14262b;
+    border-color: #9ecae8;
+}
+body[data-theme="christmas"] .quote-bar-label,
+body[data-theme="christmas"] .quote-indicator-label,
+body[data-theme="christmas"] .quote-indicator-content,
+body[data-theme="christmas"] .quote-preview-text,
+body[data-theme="christmas"] .quote-preview-label {
+    color: #0d3b4c;
+}
+
+/* 8. Inline edit popup -> white */
+body[data-theme="christmas"] .inline-edit-input {
+    background: #ffffff;
+    color: #14262b;
+    border: 1px solid #9ecae8;
+}
+
+/* 10. Keep custom emojis inside Bookmarks full color (not darkened by modal icon filter) */
+body[data-theme="christmas"] .modal-content img.inline-emoji,
+body[data-theme="christmas"] #bookmarksList img.inline-emoji {
+    filter: none !important;
 }

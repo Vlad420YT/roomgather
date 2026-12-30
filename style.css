@@ -2726,11 +2726,11 @@ body[data-theme="christmas"] .reaction-add-btn img {
     filter: brightness(0);
 }
 
-/* 6. Selection checks & selection bar buttons -> white text/check */
+/* 6. Light-theme selection checks & selection bar buttons for Christmas */
 body[data-theme="christmas"] .selection-check {
-    background: #14262b;
-    border-color: #14262b;
-    color: #ffffff;
+    background: #ffffff;
+    border: 1.5px solid #5da4d6;
+    color: transparent;
 }
 body[data-theme="christmas"] .message.is-selected .selection-check {
     background: #1E88E5;
@@ -2738,12 +2738,20 @@ body[data-theme="christmas"] .message.is-selected .selection-check {
     color: #ffffff;
 }
 body[data-theme="christmas"] .selection-action-btn {
-    background: #14262b;
-    color: #ffffff;
-    border-color: #2c4a52;
+    background: #eef8ff;
+    color: #0d3b4c;
+    border: 1px solid #9ecae8;
 }
 body[data-theme="christmas"] .selection-action-btn:hover:not(:disabled) {
-    background: #223b42;
+    background: #d8effd;
+}
+body[data-theme="christmas"] .selection-action-btn.delete-btn {
+    background: #c62828;
+    border-color: #c62828;
+    color: #ffffff;
+}
+body[data-theme="christmas"] .selection-action-btn.delete-btn:hover:not(:disabled) {
+    background: #9e1b1b;
 }
 
 /* 7. Quote windows -> white */

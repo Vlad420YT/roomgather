@@ -1745,11 +1745,18 @@ function setupEmojiPicker() {
                     }
                 }
             };
-            span.addEventListener('pointerdown', blockEvent);
+            span.addEventListener('pointerdown', (e) => {
+                blockEvent(e);
+                setPreview(emojiId);
+            });
             span.addEventListener('pointerup', blockEvent);
             span.addEventListener('pointermove', blockEvent);
-            span.addEventListener('pointerenter', () => setPreview(emojiId));
-            span.addEventListener('pointerleave', resetPreview);
+            span.addEventListener('pointerenter', (e) => {
+                if (e.pointerType === 'mouse') setPreview(emojiId);
+            });
+            span.addEventListener('pointerleave', (e) => {
+                if (e.pointerType === 'mouse') resetPreview();
+            });
             span.addEventListener('click', (e) => {
                 e.stopPropagation();
                 e.preventDefault();
@@ -1851,11 +1858,18 @@ function setupEmojiPicker() {
                         }
                     }
                 };
-                span.addEventListener('pointerdown', blockEvent);
+                span.addEventListener('pointerdown', (e) => {
+                    blockEvent(e);
+                    setPreview(emojiId);
+                });
                 span.addEventListener('pointerup', blockEvent);
                 span.addEventListener('pointermove', blockEvent);
-                span.addEventListener('pointerenter', () => setPreview(emojiId));
-                span.addEventListener('pointerleave', resetPreview);
+                span.addEventListener('pointerenter', (e) => {
+                    if (e.pointerType === 'mouse') setPreview(emojiId);
+                });
+                span.addEventListener('pointerleave', (e) => {
+                    if (e.pointerType === 'mouse') resetPreview();
+                });
                 span.addEventListener('click', (e) => {
                     e.stopPropagation();
                     e.preventDefault();

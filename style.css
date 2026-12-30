@@ -166,7 +166,6 @@ body {
     transform: rotate(-90deg);
 }
 
-/* List: hidden when collapsed, scrollable when open */
 #pinnedList {
     padding: 0 14px 8px 14px;
     max-height: 160px;
@@ -190,19 +189,20 @@ body {
     color: #cccccc;
     padding: 6px 0 6px 8px;
     border-top: 1px solid #1a1a1a;
-    border-left: 2px solid #333333;   /* the wall */
+    border-left: 2px solid #333333;
     word-break: break-word;
     overflow-wrap: break-word;
     white-space: pre-wrap;
     cursor: pointer;
     line-height: 1.4;
     margin-left: 2px;
+    flex-wrap: wrap;
 }
 .pinned-item:first-child { border-top: none; }
 
 .pinned-item .pin-icon {
     flex-shrink: 0;
-    margin-top: 2px;   /* aligns icon with the first line of text */
+    margin-top: 2px;
 }
 
 .pinned-item .pinned-text {
@@ -210,9 +210,15 @@ body {
     min-width: 0;
 }
 
-/* Pin / bookmark icons, placed inline at the end of the message content */
+.pinned-date {
+    width: 100%;
+    color: #888888;
+    font-size: 11px;
+    margin-top: 2px;
+}
+
 .message-marks {
-    white-space: nowrap;     /* "(edited)" and the icons never split apart */
+    white-space: nowrap;
 }
 .message-mark {
     width: 12px;
@@ -254,6 +260,7 @@ body {
     margin: 0;
     min-width: 0;
     gap: 2px;
+    position: relative;
 }
 
 .message-main-row {
@@ -264,13 +271,20 @@ body {
 }
 
 .message-reply-preview {
-    font-size: 0.8em;            /* scales with the Font size setting */
+    font-size: 0.8em;
     color: #888888;
     margin-bottom: 4px;
     word-break: break-word;
-    white-space: nowrap;         /* one line only */
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    cursor: pointer;
 }
 
 .msg-text-body {
@@ -278,7 +292,7 @@ body {
     min-width: 0;
     word-break: break-word;
     overflow-wrap: break-word;
-    white-space: normal; /* <--- CHANGE THIS */
+    white-space: normal;
     display: block;
 }
 
@@ -295,6 +309,14 @@ body {
     font-size: 12px;
     margin-left: 6px;
     font-style: italic;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: rgba(136, 136, 136, 0.5);
+    text-underline-offset: 2px;
+}
+
+.edited-mark:hover {
+    color: #ffffff;
 }
 
 .username-label {
@@ -323,7 +345,6 @@ body {
     background: #1a1a1a;
 }
 
-/* Reply indicator */
 .reply-indicator {
     display: flex;
     align-items: center;
@@ -334,14 +355,24 @@ body {
 }
 .reply-text {
     color: #888888;
-    font-size: calc(var(--chat-font-size, 15px) * 0.87);  /* scales with Font size */
+    font-size: calc(var(--chat-font-size, 15px) * 0.87);
     flex: 1;
     min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    display: flex;
+    gap: 4px;
+    align-items: baseline;
 }
-#replyPreviewText { color: #cccccc; }
+#replyPreviewText {
+    color: #cccccc;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 
 .cancel-reply {
     background: transparent;
@@ -354,7 +385,6 @@ body {
 }
 .cancel-reply:hover { color: #ffffff; }
 
-/* Input area */
 .input-area {
     display: flex;
     padding: 14px 16px;
@@ -396,11 +426,11 @@ body {
     outline: none;
     border-radius: 0;
     resize: none;
-    min-height: 40px; /* Standard height */
-    max-height: 120px; /* Lets it grow up to 5 lines */
+    min-height: 40px;
+    max-height: 120px;
     font-family: Arial, Helvetica, sans-serif;
     line-height: 1.4;
-    overflow-y: hidden; /* Hide scrollbar until it hits max-height */
+    overflow-y: hidden;
     box-sizing: border-box;
 }
 #messageInput:focus { background: #0a0a0a; }
@@ -436,12 +466,10 @@ body {
 }
 #sendBtn:hover { background: #0b5ea3; }
 
-/* ---------- Scrollbar ---------- */
 .messages::-webkit-scrollbar { width: 6px; }
 .messages::-webkit-scrollbar-track { background: #0a0a0a; }
 .messages::-webkit-scrollbar-thumb { background: #666666; }
 
-/* ---------- Version footer ---------- */
 .footer-version {
     position: fixed;
     bottom: 6px;
@@ -747,12 +775,10 @@ body {
     flex: 0 0 20px;
 }
 
-/* Make the Delete text red */
 .context-menu-item.delete-item {
     color: #da373c;
 }
 
-/* Give it a subtle, dark red background when hovering/tapping */
 .context-menu-item.delete-item:hover {
     background-color: rgba(218, 55, 60, 0.1);
 }
@@ -787,7 +813,7 @@ body {
 /* ---------- Inline edit ---------- */
 .msg-text-body:has(.inline-edit-input) {
     display: flex;
-    align-items: flex-start; /* Keeps buttons at the top when text grows */
+    align-items: flex-start;
     gap: 8px;
     flex-wrap: nowrap;
     width: 100%;
@@ -815,7 +841,7 @@ body {
     display: inline-flex;
     gap: 8px;
     flex-shrink: 0;
-    margin-top: 2px; /* Aligns the buttons nicely with the text */
+    margin-top: 2px;
 }
 .inline-edit-ok,
 .inline-edit-cancel {
@@ -909,21 +935,16 @@ body {
     border-radius: 0;
 }
 
-.msg-text-body ul, 
+.msg-text-body ul,
 .msg-text-body ol {
     margin: 2px 0;
-    padding-left: 16px; /* Stops the massive browser default indent */
+    padding-left: 16px;
     display: block;
     color: #e0e0e0;
 }
 
-.msg-text-body ul {
-    list-style-type: square;
-}
-
-.msg-text-body ol {
-    list-style-type: decimal;
-}
+.msg-text-body ul { list-style-type: square; }
+.msg-text-body ol { list-style-type: decimal; }
 
 .msg-text-body li {
     margin: 0;
@@ -931,33 +952,32 @@ body {
 }
 
 .inline-code {
-    background-color: #2a2a2a; /* Lighter grey, exactly like your mockup */
-    color: #ffffff;            /* Bright white text */
+    background-color: #2a2a2a;
+    color: #ffffff;
     font-family: monospace;
     font-size: 0.9em;
     padding: 2px 6px;
-    border: none;              /* Remove the border for that clean look */
+    border: none;
     border-radius: 0px;
     vertical-align: middle;
-    line-height: 1.2;          /* Tight spacing between the lines */
-    display: inline-block;     /* THIS is the magic fix for multi-line blocks */
+    line-height: 1.2;
+    display: inline-block;
 }
 
 .msg-text-body blockquote {
     border-left: 3px solid #666666;
     background-color: #151515;
-    margin: 0 4px; /* Changed from 4px 0 to 0 4px so it sits inline */
-    padding: 2px 8px; /* Tighter padding */
+    margin: 0 4px;
+    padding: 2px 8px;
     color: #a0a0a0;
     font-style: italic;
     display: inline-block;
     width: fit-content;
     max-width: 100%;
     border-radius: 0px;
-    vertical-align: middle; /* Aligns the quote with the text line */
+    vertical-align: middle;
 }
 
-/* Bookmarks Modal List */
 #bookmarksList .bookmark-item {
     background: #151515;
     padding: 8px 12px;
@@ -968,19 +988,18 @@ body {
     word-break: break-word;
 }
 
-#bookmarksList .bookmark-item:hover { 
-    background: #1a1a1a; 
+#bookmarksList .bookmark-item:hover {
+    background: #1a1a1a;
 }
 
 /* ---------- Spoilers ---------- */
-/* Multi-line spoilers can contain block-level markdown such as lists and quotes. */
-/* Spoilers containing lists */
 .spoiler.spoiler-block {
-    display: block;
+    display: inline-block;
     width: fit-content;
     max-width: 100%;
     box-sizing: border-box;
     overflow-wrap: anywhere;
+    vertical-align: bottom;
 }
 
 .spoiler-block ul,
@@ -988,12 +1007,6 @@ body {
     max-width: 100%;
     padding-left: 22px;
     box-sizing: border-box;
-}
-
-.message-reply-preview {
-    min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
 }
 
 .message-reply-preview ul,
@@ -1017,13 +1030,13 @@ body {
 }
 
 .spoiler:hover {
-    background-color: #111111; /* Slight highlight to show it's clickable */
+    background-color: #111111;
 }
 
 .spoiler.revealed {
-    background-color: #1a1a1a; /* The dark grey background */
-    color: #e0e0e0;            /* The standard text color */
-    user-select: text;         /* Allow highlighting after reveal */
+    background-color: #1a1a1a;
+    color: #e0e0e0;
+    user-select: text;
 }
 
 .spoiler:not(.revealed) {
@@ -1047,79 +1060,32 @@ body {
 }
 
 /* Halloween Theme Overrides */
-body[data-theme="halloween"] {
-    background: #08050a;
-}
-body[data-theme="halloween"] .chat-container {
-    border-color: #3d1c4b;
-    box-shadow: 0 0 20px rgba(255, 117, 24, 0.1);
-}
-body[data-theme="halloween"] .header, 
-body[data-theme="halloween"] .bottom-bar, 
-body[data-theme="halloween"] .search-header {
-    background: #150d1a;
-}
-body[data-theme="halloween"] .message {
-    background: #1a111c;
-    border-left: 4px solid #ff7518;
-}
-body[data-theme="halloween"] .pinned-bar, 
-body[data-theme="halloween"] .pinned-item {
-    border-color: #3d1c4b;
-    background: #150d1a;
-}
-body[data-theme="halloween"] #sendBtn {
-    background: #ff7518;
-}
-body[data-theme="halloween"] #sendBtn:hover {
-    background: #e65c00;
-}
-body[data-theme="halloween"] .emoji-btn {
-    background: #8b0000;
-}
-body[data-theme="halloween"] .emoji-btn:hover {
-    background: #a80000;
-}
-body[data-theme="halloween"] #messageInput {
-    background: #0f0812;
-}
-body[data-theme="halloween"] #messageInput:focus {
-    background: #150d1a;
-}
-body[data-theme="halloween"] .search-icon-btn, 
-body[data-theme="halloween"] .settings-icon-btn {
-    background: #2a1733;
-}
-body[data-theme="halloween"] .search-icon-btn:hover, 
-body[data-theme="halloween"] .settings-icon-btn:hover {
-    background: #3d1c4b;
-}
-body[data-theme="halloween"] .modal-content {
-    background: #150d1a;
-    border: 2px solid #3d1c4b;
-}
-body[data-theme="halloween"] .modal-cancel {
-    background: #2a1733;
-}
-body[data-theme="halloween"] .modal-confirm {
-    background: #ff7518;
-}
-body[data-theme="halloween"] .inline-code {
-    background-color: #2a1733;
-    border-color: #3d1c4b;
-}
-body[data-theme="halloween"] blockquote {
-    border-left: 4px solid #ff7518;
-    background-color: #150d1a;
-}
-body[data-theme="halloween"] .messages::-webkit-scrollbar-thumb {
-    background: #ff7518;
-}
+body[data-theme="halloween"] { background: #08050a; }
+body[data-theme="halloween"] .chat-container { border-color: #3d1c4b; box-shadow: 0 0 20px rgba(255, 117, 24, 0.1); }
+body[data-theme="halloween"] .header,
+body[data-theme="halloween"] .bottom-bar,
+body[data-theme="halloween"] .search-header { background: #150d1a; }
+body[data-theme="halloween"] .message { background: #1a111c; border-left: 4px solid #ff7518; }
+body[data-theme="halloween"] .pinned-bar,
+body[data-theme="halloween"] .pinned-item { border-color: #3d1c4b; background: #150d1a; }
+body[data-theme="halloween"] #sendBtn { background: #ff7518; }
+body[data-theme="halloween"] #sendBtn:hover { background: #e65c00; }
+body[data-theme="halloween"] .emoji-btn { background: #8b0000; }
+body[data-theme="halloween"] .emoji-btn:hover { background: #a80000; }
+body[data-theme="halloween"] #messageInput { background: #0f0812; }
+body[data-theme="halloween"] #messageInput:focus { background: #150d1a; }
+body[data-theme="halloween"] .search-icon-btn,
+body[data-theme="halloween"] .settings-icon-btn { background: #2a1733; }
+body[data-theme="halloween"] .search-icon-btn:hover,
+body[data-theme="halloween"] .settings-icon-btn:hover { background: #3d1c4b; }
+body[data-theme="halloween"] .modal-content { background: #150d1a; border: 2px solid #3d1c4b; }
+body[data-theme="halloween"] .modal-cancel { background: #2a1733; }
+body[data-theme="halloween"] .modal-confirm { background: #ff7518; }
+body[data-theme="halloween"] .inline-code { background-color: #2a1733; border-color: #3d1c4b; }
+body[data-theme="halloween"] blockquote { border-left: 4px solid #ff7518; background-color: #150d1a; }
+body[data-theme="halloween"] .messages::-webkit-scrollbar-thumb { background: #ff7518; }
 
-/* =========================================
-   THE MIRROR UNIVERSE: BLUEGATHER
-   ========================================= */
-   
+/* Bluegather Theme */
 @font-face {
     font-family: 'Comic Sans';
     src: url('./fonts/Comic Sans MS.ttf') format('truetype');
@@ -1127,215 +1093,63 @@ body[data-theme="halloween"] .messages::-webkit-scrollbar-thumb {
     font-style: normal;
 }
 
-body[data-theme="bluegather"] {
-    background: #1E88E5;
-    font-family: 'Comic Sans', sans-serif;
-}
-
-/* Flip the entire chat upside down (Header at bottom, Input at top) */
-body[data-theme="bluegather"] .chat-container {
-    flex-direction: column-reverse;
-    border: 2px solid #ffffff;
-    background: #1565C0;
-}
-
-/* Flip the header elements so they look right-side-up but sit at the bottom */
-body[data-theme="bluegather"] .header {
-    background: #0D47A1;
-}
-
-body[data-theme="bluegather"] .bottom-bar {
-    background: #0D47A1;
-    flex-direction: column-reverse; /* Input on top of reply indicator */
-}
-
-/* Reverse the message alignment */
-body[data-theme="bluegather"] .message-main-row {
-    flex-direction: row-reverse;
-    text-align: right;
-}
-
-/* Fix the giant black void */
-body[data-theme="bluegather"] .messages {
-    background: #1565C0; /* Deep blue */
-}
-
-/* Fix the text color so it doesn't blend in */
+body[data-theme="bluegather"] { background: #1E88E5; font-family: 'Comic Sans', sans-serif; }
+body[data-theme="bluegather"] .chat-container { flex-direction: column-reverse; border: 2px solid #ffffff; background: #1565C0; }
+body[data-theme="bluegather"] .header { background: #0D47A1; }
+body[data-theme="bluegather"] .bottom-bar { background: #0D47A1; flex-direction: column-reverse; }
+body[data-theme="bluegather"] .message-main-row { flex-direction: row-reverse; text-align: right; }
+body[data-theme="bluegather"] .messages { background: #1565C0; direction: rtl; }
+body[data-theme="bluegather"] .messages > * { direction: ltr; }
 body[data-theme="bluegather"] .msg-text-body,
 body[data-theme="bluegather"] .username-label,
 body[data-theme="bluegather"] .timestamp,
-body[data-theme="bluegather"] .message-reply-preview {
-    color: #ffffff;
-}
-
-/* Make the message bubbles slightly darker so they stand out from the background */
-body[data-theme="bluegather"] .message {
-    background: #1E88E5; 
-    border-right: 4px solid #0D47A1;
-}
-
+body[data-theme="bluegather"] .message-reply-preview { color: #ffffff; }
+body[data-theme="bluegather"] .message { background: #1E88E5; border-right: 4px solid #0D47A1; }
 body[data-theme="bluegather"] .search-icon-btn,
 body[data-theme="bluegather"] .settings-icon-btn,
 body[data-theme="bluegather"] .emoji-btn,
-body[data-theme="bluegather"] #sendBtn {
-    background: #ffffff;
-}
-
+body[data-theme="bluegather"] #sendBtn { background: #ffffff; }
 body[data-theme="bluegather"] .search-icon-btn img,
 body[data-theme="bluegather"] .settings-icon-btn img,
 body[data-theme="bluegather"] .emoji-btn img,
-body[data-theme="bluegather"] #sendBtn img {
-    filter: invert(1); /* Turn white PNG icons blue/black */
-}
-
-/* Cleqr doesn't exist here. It's the Save button. */
-body[data-theme="bluegather"] .modal-confirm {
-    background: #4CAF50; /* Green for Save */
-}
-
-/* =========================================
-   BLUEGATHER EXPANSION (v0.19)
-   ========================================= */
-
-/* Flip the input area */
-body[data-theme="bluegather"] .input-area {
-    flex-direction: row-reverse;
-}
-
-body[data-theme="bluegather"] #messageInput {
-    text-align: right;
-    direction: rtl; /* Right-to-left typing */
-    padding: 10px 16px 10px 40px; /* Flip the padding for the char counter */
-}
-
-/* Move the character counter to the left */
-body[data-theme="bluegather"] .char-counter-overlay {
-    right: auto;
-    left: 12px;
-}
-
-/* Rotate the header icons */
+body[data-theme="bluegather"] #sendBtn img { filter: invert(1); }
+body[data-theme="bluegather"] .modal-confirm { background: #4CAF50; }
+body[data-theme="bluegather"] .input-area { flex-direction: row-reverse; }
+body[data-theme="bluegather"] #messageInput { text-align: right; direction: rtl; padding: 10px 16px 10px 40px; }
+body[data-theme="bluegather"] .char-counter-overlay { right: auto; left: 12px; }
 body[data-theme="bluegather"] .search-icon-btn img,
 body[data-theme="bluegather"] .settings-icon-btn img,
 body[data-theme="bluegather"] .search-icon-btn svg,
-body[data-theme="bluegather"] .settings-icon-btn svg {
-    transform: rotate(180deg);
-}
-
-/* Flip the scrollbar to the left (Webkit only) */
-body[data-theme="bluegather"] .messages {
-    direction: rtl;
-}
-body[data-theme="bluegather"] .messages > * {
-    direction: ltr; /* Keep messages readable */
-}
-
-/* Bizarro Spoilers */
-body[data-theme="bluegather"] .spoiler {
-    background-color: #ffffff !important;
-    color: #ffffff !important;
-}
-body[data-theme="bluegather"] .spoiler.revealed {
-    background-color: #1565C0 !important;
-    color: #ffffff !important;
-}
-
-/* Flip the context menu order (requires JS, but we can flip the layout) */
-body[data-theme="bluegather"] .context-menu {
-    display: flex;
-    flex-direction: column-reverse;
-}
+body[data-theme="bluegather"] .settings-icon-btn svg { transform: rotate(180deg); }
+body[data-theme="bluegather"] .spoiler { background-color: #ffffff !important; color: #ffffff !important; }
+body[data-theme="bluegather"] .spoiler.revealed { background-color: #1565C0 !important; color: #ffffff !important; }
+body[data-theme="bluegather"] .context-menu { display: flex; flex-direction: column-reverse; }
 
 /* Thanksgiving Theme Overrides */
-body[data-theme="thanksgiving"] {
-    background: #2b170f;
-}
-
-body[data-theme="thanksgiving"] .chat-container {
-    border-color: #754323;
-    box-shadow: 0 0 20px rgba(230, 154, 69, 0.12);
-}
-
+body[data-theme="thanksgiving"] { background: #2b170f; }
+body[data-theme="thanksgiving"] .chat-container { border-color: #754323; box-shadow: 0 0 20px rgba(230, 154, 69, 0.12); }
 body[data-theme="thanksgiving"] .header,
 body[data-theme="thanksgiving"] .bottom-bar,
-body[data-theme="thanksgiving"] .search-header {
-    background: #422719;
-}
-
-body[data-theme="thanksgiving"] .message {
-    background: #50301e;
-    border-left: 4px solid #d98236;
-}
-
+body[data-theme="thanksgiving"] .search-header { background: #422719; }
+body[data-theme="thanksgiving"] .message { background: #50301e; border-left: 4px solid #d98236; }
 body[data-theme="thanksgiving"] .pinned-bar,
-body[data-theme="thanksgiving"] .pinned-item {
-    border-color: #754323;
-    background: #422719;
-}
-
-body[data-theme="thanksgiving"] #sendBtn {
-    background: #d98236;
-}
-
-body[data-theme="thanksgiving"] #sendBtn:hover {
-    background: #b96527;
-}
-
-body[data-theme="thanksgiving"] .emoji-btn {
-    background: #8b4a25;
-}
-
-body[data-theme="thanksgiving"] .emoji-btn:hover {
-    background: #a65b2d;
-}
-
-body[data-theme="thanksgiving"] #messageInput {
-    background: #321e14;
-    color: #fff0d9;
-}
-
-body[data-theme="thanksgiving"] #messageInput:focus {
-    background: #422719;
-}
-
+body[data-theme="thanksgiving"] .pinned-item { border-color: #754323; background: #422719; }
+body[data-theme="thanksgiving"] #sendBtn { background: #d98236; }
+body[data-theme="thanksgiving"] #sendBtn:hover { background: #b96527; }
+body[data-theme="thanksgiving"] .emoji-btn { background: #8b4a25; }
+body[data-theme="thanksgiving"] .emoji-btn:hover { background: #a65b2d; }
+body[data-theme="thanksgiving"] #messageInput { background: #321e14; color: #fff0d9; }
+body[data-theme="thanksgiving"] #messageInput:focus { background: #422719; }
 body[data-theme="thanksgiving"] .search-icon-btn,
-body[data-theme="thanksgiving"] .settings-icon-btn {
-    background: #60391f;
-}
-
+body[data-theme="thanksgiving"] .settings-icon-btn { background: #60391f; }
 body[data-theme="thanksgiving"] .search-icon-btn:hover,
-body[data-theme="thanksgiving"] .settings-icon-btn:hover {
-    background: #754323;
-}
-
-body[data-theme="thanksgiving"] .modal-content {
-    background: #422719;
-    border: 2px solid #754323;
-    color: #fff0d9;
-}
-
-body[data-theme="thanksgiving"] .modal-cancel {
-    background: #60391f;
-    color: #fff0d9;
-}
-
-body[data-theme="thanksgiving"] .modal-confirm {
-    background: #d98236;
-}
-
-body[data-theme="thanksgiving"] .inline-code {
-    background-color: #60391f;
-    border-color: #754323;
-}
-
-body[data-theme="thanksgiving"] blockquote {
-    border-left: 4px solid #d98236;
-    background-color: #422719;
-}
-
-body[data-theme="thanksgiving"] .messages::-webkit-scrollbar-thumb {
-    background: #d98236;
-}
+body[data-theme="thanksgiving"] .settings-icon-btn:hover { background: #754323; }
+body[data-theme="thanksgiving"] .modal-content { background: #422719; border: 2px solid #754323; color: #fff0d9; }
+body[data-theme="thanksgiving"] .modal-cancel { background: #60391f; color: #fff0d9; }
+body[data-theme="thanksgiving"] .modal-confirm { background: #d98236; }
+body[data-theme="thanksgiving"] .inline-code { background-color: #60391f; border-color: #754323; }
+body[data-theme="thanksgiving"] blockquote { border-left: 4px solid #d98236; background-color: #422719; }
+body[data-theme="thanksgiving"] .messages::-webkit-scrollbar-thumb { background: #d98236; }
 
 /* ---------- Utility ---------- */
 img[src^="icons/"],
@@ -1345,11 +1159,6 @@ img[src^="icons/"],
 }
 
 *:focus { outline: none; }
-
-/* ---------- Highlight when jumping to a pinned / bookmarked message ---------- */
-.message {
-    position: relative;
-}
 
 .message.highlight-message::after {
     content: "";
@@ -1368,7 +1177,6 @@ img[src^="icons/"],
     100%    { opacity: 0; }
 }
 
-/* ---------- Bookmarks modal extras ---------- */
 .empty-bookmarks {
     color: #888888;
     font-size: 13px;
@@ -1381,8 +1189,6 @@ img[src^="icons/"],
     margin-top: 4px;
 }
 
-
-/* ---------- Reply previews (compact, one line) ---------- */
 .reply-preview-quote {
     display: inline-block;
     max-width: 100%;
@@ -1400,9 +1206,6 @@ img[src^="icons/"],
 .reply-preview-marker { color: #aaaaaa; }
 .reply-preview-more   { color: #888888; }
 
-
-/* ---------- Quotes / lists inside spoilers (main messages) ---------- */
-/* Remove the extra empty line-box and margins that made these look two lines tall. */
 .spoiler-block blockquote {
     display: block;
     width: fit-content;
@@ -1420,8 +1223,6 @@ img[src^="icons/"],
 .spoiler-block > :first-child { margin-top: 0; }
 .spoiler-block > :last-child  { margin-bottom: 0; }
 
-/* ---------- Reply previews: always flat, single-line ---------- */
-/* Applies to the preview inside a message AND the bar above the input. */
 .message-reply-preview .spoiler,
 .message-reply-preview .spoiler.spoiler-block,
 #replyPreviewText .spoiler,
@@ -1443,10 +1244,10 @@ img[src^="icons/"],
     margin: 0;
     padding: 0;
     max-width: 100%;
-    list-style-position: inside;   /* marker sits inline, no indent */
+    list-style-position: inside;
 }
 .message-reply-preview ul,
-#replyPreviewText ul { list-style-type: square; }   /* square, never round */
+#replyPreviewText ul { list-style-type: square; }
 .message-reply-preview ol,
 #replyPreviewText ol { list-style-type: decimal; }
 .message-reply-preview li,
@@ -1469,19 +1270,7 @@ img[src^="icons/"],
     white-space: nowrap;
 }
 
-
-/* ---------- Reply preview layout: label + clipped content ---------- */
-/* The content gets its own width, so spoilers / quotes are clipped
-   properly instead of being dropped when they don't fit next to the label. */
-.message-reply-preview {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
-    white-space: nowrap;
-}
-.reply-preview-label {
-    flex-shrink: 0;
-}
+.reply-preview-label { flex-shrink: 0; }
 .reply-preview-content {
     flex: 1;
     min-width: 0;
@@ -1490,28 +1279,6 @@ img[src^="icons/"],
     white-space: nowrap;
 }
 
-/* Same for the "Replying to" bar above the input */
-.reply-text {
-    display: flex;
-    gap: 4px;
-    align-items: baseline;
-}
-#replyPreviewText {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* A spoiler holding a quote/list was display:block, which forced whatever came
-   after it (the pin / bookmark icons) onto a new line. */
-.spoiler.spoiler-block {
-    display: inline-block;
-    vertical-align: bottom;
-}
-
-/* Clickable links in messages, previews, pins and bookmarks */
 .msg-text-body a,
 .message-reply-preview a,
 .pinned-text a,
@@ -1539,7 +1306,7 @@ img[src^="icons/"],
     width: fit-content;
     padding: 2px 0;
     margin-top: 4px;
-    margin-left: 46px; /* aligns with the start of the message text */
+    margin-left: 46px;
     border: none;
     border-radius: 0;
     background: transparent;
@@ -1589,7 +1356,6 @@ img[src^="icons/"],
     font-size: 11px;
 }
 
-/* Plus button opens the existing Roomgather emoji picker. */
 .reaction-add-btn {
     width: 20px;
     height: 20px;
@@ -1633,11 +1399,6 @@ img[src^="icons/"],
     background-color: rgba(30, 136, 229, 0.16);
 }
 
-/* Reply previews navigate back to the message being replied to. */
-.message-reply-preview {
-    cursor: pointer;
-}
-
 .message-reply-preview:hover,
 #replyPreviewText:hover {
     color: #c8c8c8;
@@ -1648,9 +1409,6 @@ img[src^="icons/"],
     outline-offset: 2px;
 }
 
-/* ---------- Inline blockquote ("Some text > a quote") ---------- */
-/* Same look as a normal blockquote, but it flows with the text and wraps
-   across lines instead of jumping onto its own line. */
 .inline-blockquote {
     display: inline;
     border-left: 3px solid #666666;
@@ -1661,7 +1419,7 @@ img[src^="icons/"],
     padding: 1px 7px;
     border-radius: 0;
     -webkit-box-decoration-break: clone;
-    box-decoration-break: clone;      /* every wrapped line keeps the bar and padding */
+    box-decoration-break: clone;
 }
 
 body[data-theme="halloween"] .inline-blockquote {
@@ -1669,10 +1427,1289 @@ body[data-theme="halloween"] .inline-blockquote {
     background-color: #150d1a;
 }
 
-/* In reply previews the text is clipped, so skip the bar/background (avoids a dangling bar at the edge) */
 .message-reply-preview .inline-blockquote,
 #replyPreviewText .inline-blockquote {
     border-left: 0;
     background: none;
     padding: 0;
-        }
+}
+
+.context-menu-item.disabled {
+    opacity: 0.4;
+    cursor: default;
+    pointer-events: none;
+}
+
+::highlight(roomgather-exact-quote) {
+    background: rgba(255, 213, 79, 0.72);
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+}
+
+.quote-indicator {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 16px;
+    border-bottom: 1px solid #0a0a0a;
+    border-left: 3px solid #1E88E5;
+    background: #151515;
+    font-size: 13px;
+}
+
+.quote-indicator:hover {
+    background: #1a2430;
+}
+
+.quote-text {
+    color: #1E88E5;
+    font-size: calc(var(--chat-font-size, 15px) * 0.87);
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.quote-label {
+    font-weight: 600;
+    color: #1E88E5;
+}
+
+.quote-preview-text {
+    color: #1E88E5;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.cancel-quote {
+    background: transparent;
+    border: none;
+    color: #1E88E5;
+    font-size: 14px;
+    cursor: pointer;
+    padding: 0 4px;
+    flex-shrink: 0;
+}
+
+.cancel-quote:hover {
+    color: #ffffff;
+}
+
+.quote-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    background: #151515;
+    border-left: 3px solid #1E88E5;
+    border-radius: 0;
+    padding: 8px 16px;
+}
+
+.quote-bar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.quote-bar-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #64B5F6;
+}
+
+.quote-selectable-text {
+    color: #E3F2FD;
+    background: #1a1a1a;
+    border: 1px solid #0a0a0a;
+    padding: 6px 10px;
+    max-height: 140px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    white-space: normal;
+    user-select: text;
+    -webkit-user-select: text;
+    border-radius: 0;
+}
+
+.quote-bar-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.quote-confirm-btn,
+.quote-cancel-btn {
+    border: none;
+    border-radius: 0;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.quote-confirm-btn { background: #1E88E5; }
+.quote-confirm-btn:hover { background: #0b5ea3; }
+
+.quote-cancel-btn { background: #da373c; }
+.quote-cancel-btn:hover { background: #a1282c; }
+
+.quote-indicator-body {
+    flex: 1;
+    min-width: 0;
+    max-height: 120px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    word-break: break-word;
+    overflow-wrap: break-word;
+}
+
+.quote-indicator-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64B5F6;
+    margin-right: 4px;
+}
+
+.quote-indicator-content {
+    color: #BBDEFB;
+    font-size: calc(var(--chat-font-size, 15px) * 0.87);
+    white-space: normal;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.message-quote-preview {
+    font-size: 0.85em;
+    color: #BBDEFB;
+    margin-bottom: 4px;
+    padding: 4px 8px;
+    border-left: 3px solid #1E88E5;
+    background: rgba(30, 136, 229, 0.08);
+    border-radius: 0;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    white-space: normal;
+    max-width: 100%;
+    overflow-x: hidden;
+    user-select: text;
+    -webkit-user-select: text;
+    cursor: default;
+}
+
+.message-quote-preview:hover,
+.message-quote-preview:focus-visible {
+    background: rgba(30, 136, 229, 0.18);
+    border-left-color: #64B5F6;
+}
+
+.quote-preview-label {
+    color: #64B5F6;
+    font-weight: 600;
+    margin-right: 4px;
+}
+
+.quote-preview-content {
+    display: inline;
+}
+
+.quote-preview-content::before {
+    content: '"';
+    color: #64B5F6;
+    margin-right: 1px;
+}
+
+.quote-preview-content::after {
+    content: '"';
+    color: #64B5F6;
+    margin-left: 1px;
+}
+
+.quote-selectable-text ul,
+.quote-indicator-content ul,
+.bookmark-message ul,
+.pinned-item ul,
+.message-reply-preview ul {
+    list-style-type: square;
+    list-style-position: inside;
+    padding-left: 0;
+    margin: 2px 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
+}
+
+.quote-selectable-text ol,
+.quote-indicator-content ol,
+.bookmark-message ol,
+.pinned-item ol,
+.message-reply-preview ol {
+    list-style-type: decimal;
+    list-style-position: inside;
+    padding-left: 0;
+    margin: 2px 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
+}
+
+.quote-selectable-text blockquote,
+.quote-indicator-content blockquote,
+.message-quote-preview blockquote,
+.bookmark-message blockquote,
+.pinned-item blockquote,
+.message-reply-preview blockquote {
+    display: inline-block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 4px;
+    padding: 2px 8px;
+    border-left: 3px solid #666666;
+    background: #151515;
+    color: #a0a0a0;
+    font-style: italic;
+    vertical-align: middle;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
+}
+
+.quote-selectable-text code,
+.quote-selectable-text pre,
+.quote-indicator-content code,
+.quote-indicator-content pre,
+.message-quote-preview code,
+.message-quote-preview pre,
+.bookmark-message code,
+.bookmark-message pre,
+.pinned-item code,
+.pinned-item pre,
+.message-reply-preview code,
+.message-reply-preview pre {
+    max-width: 100%;
+    box-sizing: border-box;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.message-quote-preview a,
+.quote-indicator-content a,
+.quote-selectable-text a {
+    color: #64B5F6;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.message-quote-preview a:hover,
+.quote-indicator-content a:hover,
+.quote-selectable-text a:hover {
+    color: #90CAF9;
+}
+
+/* ---------- Edit History modal ---------- */
+#editHistoryList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.edit-history-entry {
+    background: #151515;
+    padding: 8px 12px;
+    border-left: 2px solid #555555;
+    color: #e0e0e0;
+    font-size: 13px;
+    word-break: break-word;
+}
+
+.edit-history-entry.is-current {
+    border-left-color: #1E88E5;
+    background: #141c24;
+}
+
+.edit-history-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: #888888;
+    margin-bottom: 4px;
+}
+
+.edit-history-label {
+    color: #64B5F6;
+    font-weight: 600;
+}
+
+.edit-history-text {
+    color: #e0e0e0;
+    line-height: 1.4;
+}
+
+.edit-history-empty {
+    color: #888888;
+    font-size: 13px;
+    text-align: center;
+    padding: 12px 0;
+}
+
+.edit-history-text ul,
+.edit-history-text ol {
+    margin: 2px 0;
+    padding-left: 0;
+    list-style-position: inside;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
+}
+
+.edit-history-text ul { list-style-type: square; }
+.edit-history-text ol { list-style-type: decimal; }
+
+.edit-history-text blockquote {
+    display: inline-block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 4px;
+    padding: 2px 8px;
+    border-left: 3px solid #666666;
+    background: #151515;
+    color: #a0a0a0;
+    font-style: italic;
+    vertical-align: middle;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
+}
+
+.edit-history-text a {
+    color: #1E88E5;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.edit-history-text a:hover {
+    color: #64B5F6;
+}
+
+/* ---------- Multi-Message Selection ---------- */
+.selection-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    background: #141c24;
+    border-bottom: 2px solid #1E88E5;
+    color: #ffffff;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.selection-bar.visible {
+    display: flex;
+}
+
+.selection-bar-count {
+    font-weight: 600;
+    color: #64B5F6;
+    white-space: nowrap;
+}
+
+.selection-bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+    padding-right: 12px;
+}
+
+.selection-bar-actions::-webkit-scrollbar {
+    display: none;
+}
+
+.selection-bar-cancel-wrap {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+}
+
+.selection-action-btn {
+    background: #2a2a2a;
+    color: #ffffff;
+    border: 1px solid #3a3a3a;
+    border-radius: 0;
+    padding: 6px 10px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.selection-action-btn:hover:not(:disabled) {
+    background: #333333;
+}
+
+.selection-action-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.selection-action-btn.delete-btn {
+    background: #da373c;
+    border-color: #da373c;
+}
+
+.selection-action-btn.delete-btn:hover:not(:disabled) {
+    background: #a1282c;
+}
+
+.message.selection-mode-active {
+    cursor: pointer;
+}
+
+.message.is-selected {
+    background: #162638;
+    border-left-color: #64B5F6;
+    box-shadow: inset 0 0 0 1px rgba(100, 181, 246, 0.35);
+}
+
+.selection-check {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    border: 1px solid #666666;
+    background: #0a0a0a;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: #ffffff;
+    margin-top: 2px;
+}
+
+.message.is-selected .selection-check {
+    background: #1E88E5;
+    border-color: #64B5F6;
+}
+
+body[data-theme="halloween"] .selection-bar {
+    background: #22122b;
+    border-bottom-color: #ff7518;
+}
+
+body[data-theme="halloween"] .message.is-selected {
+    background: #2d1633;
+    border-left-color: #ff7518;
+}
+
+body[data-theme="thanksgiving"] .selection-bar {
+    background: #50301e;
+    border-bottom-color: #d98236;
+}
+
+body[data-theme="thanksgiving"] .message.is-selected {
+    background: #663c24;
+    border-left-color: #f0a04b;
+}
+
+body[data-theme="bluegather"] .selection-bar {
+    background: #0D47A1;
+    border-bottom: none;
+    border-top: 2px solid #ffffff;
+}
+
+body[data-theme="bluegather"] .message.is-selected {
+    background: #0D47A1;
+    border-right-color: #ffffff;
+}
+
+/* ---------- Jump to Present ---------- */
+.chat-container {
+    position: relative;
+}
+
+.jump-to-present-btn {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 88px;
+    z-index: 1500;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    background: #1a1a1a;
+    color: #ffffff;
+    border: 1px solid #1E88E5;
+    border-radius: 0;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 16px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.jump-to-present-btn.visible {
+    display: inline-flex;
+}
+
+.jump-to-present-btn:hover {
+    background: #243447;
+    border-color: #64B5F6;
+}
+
+.jump-arrow {
+    font-size: 18px;
+    line-height: 1;
+    color: #64B5F6;
+}
+
+.jump-badge {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    display: none;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    background: #1E88E5;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: bold;
+    line-height: 18px;
+    text-align: center;
+}
+
+.jump-badge.visible {
+    display: inline-block;
+}
+
+body[data-theme="halloween"] .jump-to-present-btn {
+    background: #1a111c;
+    border-color: #ff7518;
+}
+
+body[data-theme="halloween"] .jump-arrow {
+    color: #ff7518;
+}
+
+body[data-theme="halloween"] .jump-badge {
+    background: #ff7518;
+    color: #08050a;
+}
+
+body[data-theme="thanksgiving"] .jump-to-present-btn {
+    background: #422719;
+    border-color: #d98236;
+    color: #fff0d9;
+}
+
+body[data-theme="thanksgiving"] .jump-arrow {
+    color: #f0a04b;
+}
+
+body[data-theme="thanksgiving"] .jump-badge {
+    background: #d98236;
+    color: #2b170f;
+}
+
+body[data-theme="bluegather"] .jump-to-present-btn {
+    background: #0D47A1;
+    border-color: #ffffff;
+    color: #ffffff;
+    bottom: auto;
+    top: 88px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+body[data-theme="bluegather"] .jump-arrow {
+    color: #ffffff;
+}
+
+body[data-theme="bluegather"] .jump-badge {
+    background: #ffffff;
+    color: #0D47A1;
+}
+
+/* ---------- Highlighted text (==text==) ---------- */
+.inline-highlight {
+    background-color: #1E88E5;
+    color: #ffffff;
+    padding: 0 3px;
+    border-radius: 0;
+}
+
+body[data-theme="halloween"] .inline-highlight {
+    background-color: #ff7518;
+    color: #08050a;
+}
+
+body[data-theme="thanksgiving"] .inline-highlight {
+    background-color: #f0a04b;
+    color: #2b170f;
+}
+
+body[data-theme="bluegather"] .inline-highlight {
+    background-color: #ffffff;
+    color: #0D47A1;
+}
+
+/* ---------- Christmas Theme (Snowy & Cozy) ---------- */
+body[data-theme="christmas"] {
+    background: #5da4d6;
+    position: relative;
+    overflow: hidden;
+}
+
+/* Falling snow layer 1 (larger, slower flakes) */
+body[data-theme="christmas"]::before,
+body[data-theme="christmas"]::after {
+    content: "";
+    position: fixed;
+    top: -100vh;
+    left: 0;
+    width: 100vw;
+    height: 200vh;
+    pointer-events: none;
+    z-index: 9999;
+    background-image:
+        radial-gradient(3px 3px at 10% 15%, rgba(255, 255, 255, 0.9) 50%, transparent 100%),
+        radial-gradient(2px 2px at 25% 40%, rgba(255, 255, 255, 0.8) 50%, transparent 100%),
+        radial-gradient(3.5px 3.5px at 42% 20%, rgba(255, 255, 255, 0.95) 50%, transparent 100%),
+        radial-gradient(2px 2px at 58% 65%, rgba(255, 255, 255, 0.75) 50%, transparent 100%),
+        radial-gradient(3px 3px at 73% 30%, rgba(255, 255, 255, 0.9) 50%, transparent 100%),
+        radial-gradient(2.5px 2.5px at 88% 55%, rgba(255, 255, 255, 0.85) 50%, transparent 100%),
+        radial-gradient(2px 2px at 16% 80%, rgba(255, 255, 255, 0.8) 50%, transparent 100%),
+        radial-gradient(3px 3px at 52% 88%, rgba(255, 255, 255, 0.9) 50%, transparent 100%),
+        radial-gradient(2.5px 2.5px at 94% 12%, rgba(255, 255, 255, 0.85) 50%, transparent 100%);
+    background-size: 280px 280px;
+    animation: christmasSnowFall 14s linear infinite;
+}
+
+/* Falling snow layer 2 (smaller, faster flakes offset horizontally) */
+body[data-theme="christmas"]::after {
+    background-size: 190px 190px;
+    opacity: 0.7;
+    animation-duration: 9s;
+    animation-delay: -4s;
+}
+
+@keyframes christmasSnowFall {
+    0% {
+        transform: translateY(0) translateX(0);
+    }
+    50% {
+        transform: translateY(50vh) translateX(18px);
+    }
+    100% {
+        transform: translateY(100vh) translateX(0);
+    }
+}
+
+/* Chat container with white snow cap on top */
+body[data-theme="christmas"] .chat-container {
+    position: relative;
+    background: #dff2fe;
+    border-color: #ffffff;
+    border-top: 10px solid #ffffff;
+    box-shadow: 0 8px 30px rgba(30, 100, 150, 0.25);
+}
+
+/* Cozy uneven snow drift resting on top of the header */
+body[data-theme="christmas"] .chat-container::before {
+    content: "";
+    position: absolute;
+    top: -12px;
+    left: -2px;
+    right: -2px;
+    height: 18px;
+    pointer-events: none;
+    z-index: 20;
+    background:
+        radial-gradient(22px 12px at 10% 45%, #ffffff 95%, transparent 100%),
+        radial-gradient(30px 14px at 30% 35%, #ffffff 95%, transparent 100%),
+        radial-gradient(24px 12px at 52% 48%, #ffffff 95%, transparent 100%),
+        radial-gradient(34px 15px at 74% 38%, #ffffff 95%, transparent 100%),
+        radial-gradient(26px 12px at 93% 45%, #ffffff 95%, transparent 100%);
+}
+
+/* Chat window (messages scroll area) */
+body[data-theme="christmas"] .messages {
+    background: #dff2fe;
+}
+
+body[data-theme="christmas"] .header,
+body[data-theme="christmas"] .bottom-bar,
+body[data-theme="christmas"] .search-header {
+    background: #cde8fb;
+    color: #14262b;
+    border-color: #9ecae8;
+}
+
+body[data-theme="christmas"] .header {
+    padding-top: 18px;
+}
+
+body[data-theme="christmas"] .header h1 {
+    color: #0d3b4c;
+}
+
+body[data-theme="christmas"] .tagline {
+    color: #3a6173;
+}
+
+/* Search bar & clear button */
+body[data-theme="christmas"] #searchInput {
+    background: #eef8ff;
+    color: #14262b;
+    border-color: #9ecae8;
+}
+
+body[data-theme="christmas"] #searchInput::placeholder {
+    color: #5b7f90;
+}
+
+body[data-theme="christmas"] .clear-search {
+    background: #b7dcf6;
+    color: #0d3b4c;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body[data-theme="christmas"] .clear-search:hover,
+body[data-theme="christmas"] .clear-search:active {
+    background: #9ecae8;
+    color: #14262b;
+}
+
+body[data-theme="christmas"] .message {
+    background: #eef8ff;
+    border-left: 4px solid #c62828;
+    border-bottom: 1px solid #cce6f7;
+    color: #14262b;
+    transition: background-color 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+    body[data-theme="christmas"] .message:hover {
+        background: #d8effd;
+    }
+}
+
+body[data-theme="christmas"] .message:active,
+body[data-theme="christmas"] .message.is-pressed {
+    background: #b7dcf6;
+    color: #0d3b4c;
+}
+
+body[data-theme="christmas"] .username-label {
+    color: #0d3b4c;
+}
+
+body[data-theme="christmas"] .timestamp,
+body[data-theme="christmas"] .edited-mark {
+    color: #4f6d7a;
+}
+
+body[data-theme="christmas"] .message-mark {
+    opacity: 1;
+    filter: brightness(0.25) contrast(1.2);
+}
+
+body[data-theme="christmas"] .message-reply-preview {
+    color: #4f6d7a;
+}
+
+body[data-theme="christmas"] .message-reply-preview blockquote {
+    background: #eef8ff;
+    border-left-color: #2e7d32;
+    color: #14262b;
+}
+
+body[data-theme="christmas"] .message-quote-preview {
+    background: rgba(30, 136, 229, 0.12);
+    border-left-color: #c62828;
+    color: #14262b;
+}
+
+body[data-theme="christmas"] .message-quote-preview:hover,
+body[data-theme="christmas"] .message-quote-preview:focus-visible {
+    background: rgba(30, 136, 229, 0.2);
+    border-left-color: #9e1b1b;
+}
+
+body[data-theme="christmas"] .quote-preview-label,
+body[data-theme="christmas"] .quote-preview-content::before,
+body[data-theme="christmas"] .quote-preview-content::after {
+    color: #0d3b4c;
+}
+
+body[data-theme="christmas"] .message-quote-preview blockquote {
+    background: #eef8ff;
+    border-left-color: #2e7d32;
+    color: #14262b;
+}
+
+body[data-theme="christmas"] .message-quote-preview a {
+    color: #0d6efd;
+}
+
+/* Spoilers: icy slate first layer (overrides base !important black) */
+body[data-theme="christmas"] .spoiler:not(.revealed) {
+    background: #2c4a52 !important;
+    color: transparent !important;
+    border: 1px solid #9ecae8 !important;
+}
+
+body[data-theme="christmas"] .spoiler:not(.revealed) * {
+    color: transparent !important;
+    background: #2c4a52 !important;
+    border-color: #2c4a52 !important;
+    text-shadow: none !important;
+}
+
+body[data-theme="christmas"] .msg-text-body ul,
+body[data-theme="christmas"] .msg-text-body ol,
+body[data-theme="christmas"] .msg-text-body li,
+body[data-theme="christmas"] .spoiler-block ul,
+body[data-theme="christmas"] .spoiler-block ol,
+body[data-theme="christmas"] .message-reply-preview ul,
+body[data-theme="christmas"] .message-reply-preview ol,
+body[data-theme="christmas"] #replyPreviewText ul,
+body[data-theme="christmas"] #replyPreviewText ol,
+body[data-theme="christmas"] .quote-selectable-text ul,
+body[data-theme="christmas"] .quote-selectable-text ol,
+body[data-theme="christmas"] .quote-indicator-content ul,
+body[data-theme="christmas"] .quote-indicator-content ol,
+body[data-theme="christmas"] .bookmark-message ul,
+body[data-theme="christmas"] .bookmark-message ol,
+body[data-theme="christmas"] .pinned-item ul,
+body[data-theme="christmas"] .pinned-item ol,
+body[data-theme="christmas"] .edit-history-text ul,
+body[data-theme="christmas"] .edit-history-text ol {
+    color: #14262b;
+}
+
+body[data-theme="christmas"] .msg-text-body ul li::marker,
+body[data-theme="christmas"] .msg-text-body ol li::marker,
+body[data-theme="christmas"] .spoiler-block li::marker,
+body[data-theme="christmas"] .message-reply-preview li::marker,
+body[data-theme="christmas"] .quote-selectable-text li::marker,
+body[data-theme="christmas"] .quote-indicator-content li::marker,
+body[data-theme="christmas"] .bookmark-message li::marker,
+body[data-theme="christmas"] .pinned-item li::marker,
+body[data-theme="christmas"] .edit-history-text li::marker {
+    color: #0d3b4c;
+}
+
+/* Separated Pinned Bar (frosty-slate tray distinct from messages area) */
+body[data-theme="christmas"] .pinned-bar {
+    background: #b6d8f0;
+    border-bottom: 2px solid #7fb2d8;
+    color: #0d3b4c;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body[data-theme="christmas"] .pinned-header {
+    background: #a5cce8;
+    color: #092c3a;
+    border-bottom: 1px solid #86b7da;
+    transition: background-color 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+    body[data-theme="christmas"] .pinned-header:hover {
+        background: #93bfe0;
+    }
+
+    body[data-theme="christmas"] .pinned-item:hover {
+        background: #98c4e4;
+    }
+}
+
+body[data-theme="christmas"] .pinned-header:active,
+body[data-theme="christmas"] .pinned-header:focus,
+body[data-theme="christmas"] .pinned-header.is-pressed {
+    background: #84b4d8;
+    color: #092c3a;
+}
+
+body[data-theme="christmas"] .pinned-item {
+    background: #c7e3f6;
+    border-top-color: #9ecae8;
+    border-left: 3px solid #2e7d32;
+    color: #102a35;
+    transition: background-color 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body[data-theme="christmas"] .pinned-item:active,
+body[data-theme="christmas"] .pinned-item.is-pressed {
+    background: #84b4d8;
+    color: #092c3a;
+}
+
+body[data-theme="christmas"] .pinned-toggle {
+    background: #8cb9db;
+    color: #092c3a;
+    transition: background-color 0.12s ease;
+}
+
+body[data-theme="christmas"] .pinned-header:hover .pinned-toggle {
+    background: #77a8ce;
+}
+
+body[data-theme="christmas"] .pinned-header:active .pinned-toggle,
+body[data-theme="christmas"] .pinned-header:focus .pinned-toggle,
+body[data-theme="christmas"] .pinned-header.is-pressed .pinned-toggle {
+    background: #6397c0;
+    color: #092c3a;
+}
+
+body[data-theme="christmas"] .pinned-item blockquote,
+body[data-theme="christmas"] .pinned-text blockquote,
+body[data-theme="christmas"] #pinnedList blockquote {
+    background: #aed5ef;
+    border-left: 4px solid #1b5e20;
+    color: #092c3a;
+}
+
+body[data-theme="christmas"] .pinned-item code,
+body[data-theme="christmas"] .pinned-text code,
+body[data-theme="christmas"] #pinnedList code {
+    background: #9ecae8;
+    color: #092c3a;
+}
+
+body[data-theme="christmas"] .pinned-item pre,
+body[data-theme="christmas"] #pinnedList pre {
+    background: #9ecae8;
+    border-left: 4px solid #1b5e20;
+    color: #092c3a;
+}
+
+body[data-theme="christmas"] .pinned-item .spoiler.revealed {
+    background-color: #9ecae8;
+    border-left: none;
+    color: #092c3a;
+}
+
+body[data-theme="christmas"] .pinned-date {
+    color: #355a6b;
+}
+
+body[data-theme="christmas"] #sendBtn {
+    background: #c62828;
+}
+
+body[data-theme="christmas"] #sendBtn:hover {
+    background: #9e1b1b;
+}
+
+body[data-theme="christmas"] .emoji-btn {
+    background: #2e7d32;
+}
+
+body[data-theme="christmas"] .emoji-btn:hover {
+    background: #1b5e20;
+}
+
+body[data-theme="christmas"] #messageInput {
+    background: #eef8ff;
+    color: #14262b;
+    border: 1px solid #9ecae8;
+}
+
+body[data-theme="christmas"] #messageInput:focus {
+    background: #ffffff;
+}
+
+body[data-theme="christmas"] .search-icon-btn,
+body[data-theme="christmas"] .settings-icon-btn {
+    background: #b7dcf6;
+}
+
+body[data-theme="christmas"] .search-icon-btn:hover,
+body[data-theme="christmas"] .settings-icon-btn:hover {
+    background: #9ecae8;
+}
+
+/* Icons: dark slate on light buttons/modals, clean on dark popups */
+body[data-theme="christmas"] .search-icon-btn img,
+body[data-theme="christmas"] .settings-icon-btn img,
+body[data-theme="christmas"] .pinned-header img,
+body[data-theme="christmas"] .modal-content img {
+    filter: brightness(0.25);
+}
+
+body[data-theme="christmas"] .context-menu img,
+body[data-theme="christmas"] .selection-menu img,
+body[data-theme="christmas"] .emoji-picker img {
+    filter: none;
+}
+
+/* Darker Emoji Picker popup */
+body[data-theme="christmas"] .emoji-picker {
+    background: #14262b;
+    border-color: #2c4a52;
+    box-shadow: 0 4px 20px rgba(10, 25, 32, 0.55);
+}
+
+body[data-theme="christmas"] .emoji-search-bar,
+body[data-theme="christmas"] .emoji-categories {
+    border-color: #2c4a52;
+}
+
+body[data-theme="christmas"] .emoji-search-bar input {
+    background: #0e1c21;
+    color: #f4f7f8;
+    border: 1px solid #2c4a52;
+}
+
+body[data-theme="christmas"] .emoji-search-bar input::placeholder {
+    color: #7c9ca8;
+}
+
+body[data-theme="christmas"] .emoji-cat-btn.active {
+    background: #223b42;
+}
+
+body[data-theme="christmas"] .emoji-group-title {
+    color: #dff2fe;
+}
+
+body[data-theme="christmas"] .emoji-item:hover,
+body[data-theme="christmas"] .emoji-item:focus,
+body[data-theme="christmas"] .emoji-item:active {
+    background: #223b42;
+}
+
+body[data-theme="christmas"] .emoji-empty-placeholder {
+    color: #8faab5;
+}
+
+body[data-theme="christmas"] .emoji-preview-footer {
+    background: #1b2f35;
+    border-top-color: #2c4a52;
+}
+
+body[data-theme="christmas"] .preview-name {
+    color: #f4f7f8;
+}
+
+body[data-theme="christmas"] .preview-shortcode {
+    color: #93b3bf;
+}
+
+/* Context menu & selection menu (matching dark slate) */
+body[data-theme="christmas"] .context-menu,
+body[data-theme="christmas"] .selection-menu {
+    background: #14262b;
+    border-color: #2c4a52;
+    box-shadow: 0 4px 16px rgba(10, 25, 32, 0.5);
+}
+
+body[data-theme="christmas"] .context-menu-item,
+body[data-theme="christmas"] .selection-menu-item {
+    color: #f4f7f8;
+}
+
+body[data-theme="christmas"] .context-menu-item:hover,
+body[data-theme="christmas"] .selection-menu-item:hover {
+    background: #223b42;
+}
+
+body[data-theme="christmas"] .context-menu-item.delete-item {
+    color: #ff8a80;
+}
+
+body[data-theme="christmas"] .context-menu-item.delete-item:hover {
+    background-color: rgba(198, 40, 40, 0.25);
+}
+
+/* Modals, settings & bookmarks text + dropdown options + export button */
+body[data-theme="christmas"] .modal-content {
+    background: #e6f4fe;
+    border: 2px solid #ffffff;
+    color: #14262b;
+}
+
+body[data-theme="christmas"] .modal-header {
+    border-bottom-color: #b7dcf6;
+}
+
+body[data-theme="christmas"] .modal-header h2,
+body[data-theme="christmas"] .setting-item label {
+    color: #0d3b4c;
+}
+
+body[data-theme="christmas"] .modal-body p,
+body[data-theme="christmas"] .version-text {
+    color: #14262b;
+}
+
+body[data-theme="christmas"] #fontSizeSelect,
+body[data-theme="christmas"] #themeSelect,
+body[data-theme="christmas"] #enterToSendSelect,
+body[data-theme="christmas"] .settings-export-btn {
+    background: #eef8ff;
+    color: #14262b;
+    border: 1px solid #9ecae8;
+}
+
+body[data-theme="christmas"] .settings-export-btn:hover,
+body[data-theme="christmas"] .settings-export-btn:active {
+    background: #d8effd;
+}
+
+body[data-theme="christmas"] #fontSizeSelect option,
+body[data-theme="christmas"] #themeSelect option,
+body[data-theme="christmas"] #enterToSendSelect option {
+    background-color: #eef8ff;
+    color: #14262b;
+}
+
+body[data-theme="christmas"] #bookmarksList .bookmark-item {
+    background: #eef8ff;
+    border-left-color: #c62828;
+    color: #14262b;
+}
+
+body[data-theme="christmas"] #bookmarksList .bookmark-item:hover,
+body[data-theme="christmas"] #bookmarksList .bookmark-item:active {
+    background: #d8effd;
+}
+
+body[data-theme="christmas"] .bookmark-date,
+body[data-theme="christmas"] .empty-bookmarks {
+    color: #4f6d7a;
+}
+
+body[data-theme="christmas"] .edit-history-entry,
+body[data-theme="christmas"] .edit-history-entry.is-current {
+    background: #eef8ff;
+    border-left: 3px solid #c62828;
+    color: #14262b;
+}
+
+body[data-theme="christmas"] .edit-history-meta {
+    color: #4f6d7a;
+}
+
+body[data-theme="christmas"] .edit-history-label {
+    color: #0d3b4c;
+}
+
+body[data-theme="christmas"] .edit-history-text {
+    color: #14262b;
+}
+
+body[data-theme="christmas"] .edit-history-text blockquote {
+    background: #cbe8fa;
+    border-left: 4px solid #2e7d32;
+    color: #0d3b4c;
+}
+
+body[data-theme="christmas"] .modal-cancel {
+    background: #b7dcf6;
+    color: #14262b;
+}
+
+body[data-theme="christmas"] .modal-confirm {
+    background: #c62828;
+}
+
+body[data-theme="christmas"] .inline-code {
+    background-color: #d6ecf9;
+    color: #0d3b4c;
+}
+
+body[data-theme="christmas"] blockquote,
+body[data-theme="christmas"] .inline-blockquote {
+    border-left: 4px solid #2e7d32;
+    background-color: #eef8ff;
+    color: #14262b;
+}
+
+body[data-theme="christmas"] .messages::-webkit-scrollbar-thumb {
+    background: #8ec5e8;
+}
+
+body[data-theme="christmas"] .selection-bar {
+    background: #cde8fb;
+    border-bottom-color: #c62828;
+    color: #14262b;
+}
+
+body[data-theme="christmas"] .message.is-selected {
+    background: #cbe8fa;
+    border-left-color: #1E88E5;
+}
+
+body[data-theme="christmas"] .jump-to-present-btn {
+    background: #eef8ff;
+    border-color: #5da4d6;
+    color: #14262b;
+}
+
+body[data-theme="christmas"] .jump-arrow {
+    color: #0d3b4c;
+}
+
+body[data-theme="christmas"] .jump-badge {
+    background: #c62828;
+    color: #ffffff;
+}
+
+body[data-theme="christmas"] .inline-highlight {
+    background-color: #c62828;
+    color: #ffffff;
+}
+
+body[data-theme="christmas"] .msg-text-body a,
+body[data-theme="christmas"] .message-reply-preview a,
+body[data-theme="christmas"] .pinned-text a,
+body[data-theme="christmas"] .bookmark-message a {
+    color: #0d6efd;
+}
+
+/* Final message-area blockquote & revealed spoiler isolation */
+body[data-theme="christmas"] .msg-text-body blockquote {
+    background-color: #cbe8fa;
+    border-left: 4px solid #2e7d32;
+    color: #0d3b4c;
+}
+
+body[data-theme="christmas"] .spoiler.revealed {
+    background-color: #d6ecf9;
+    border-left: none;
+    color: #0d3b4c;
+}
+
+body[data-theme="christmas"] .spoiler.revealed blockquote {
+    background-color: #cbe8fa;
+    border-left: 4px solid #2e7d32;
+    color: #0d3b4c;
+}
